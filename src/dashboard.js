@@ -1,7 +1,7 @@
 const path = require('node:path');
 const crypto = require('node:crypto');
 const express = require('express');
-const { ChannelType } = require('discord.js');
+const { ActivityType, ChannelType } = require('discord.js');
 const config = require('./config');
 const store = require('./store');
 const { buildTicketPanelPayload } = require('./panel');
@@ -69,8 +69,39 @@ function requireAuth(req, res, next) {
   return next();
 }
 
+function applyBotPresence(client, presence) {
+  if (!client?.user) return;
+  const p = presence || store.getSettings().presence || {};
+  const status = p.status || 'online';
+  const type = p.activityType || 'None';
+  const text = (p.activityText || '').trim();
+
+  const activities = [];
+  if (type !== 'None' && text) {
+    if (type === 'Custom') {
+      activities.push({ name: 'status', state: text, type: ActivityType.Custom });
+    } else if (ActivityType[type] !== undefined) {
+      activities.push({ name: text, type: ActivityType[type] });
+    }
+  }
+
+  client.user.setPresence({ status, activities });
+}
+
+function resolveImageInput(input) {
+  const val = String(input || '').trim();
+  if (!val) return null;
+  if (val.startsWith('data:image/')) {
+    return val;
+  }
+  if (/^https?:\/\//i.test(val)) {
+    return val;
+  }
+  throw new Error('รูปภาพต้องเป็นไฟล์ที่อัปโหลด หรือ URL ที่ขึ้นต้นด้วย http:// หรือ https://');
+}
+
 function attachDashboard(app, getClient, getRuntimeState) {
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '12mb' }));
 
   const publicDir = path.resolve(__dirname, '..', 'public');
   const assetsDir = path.resolve(__dirname, '..', 'assets');
@@ -302,6 +333,158 @@ function attachDashboard(app, getClient, getRuntimeState) {
     }
   });
 
+  // ==========================================
+  // Bot Profile API (Avatar / Banner / Name / Bio / Presence)
+  // ==========================================
+  app.get('/api/bot/profile', requireAuth, async (req, res) => {
+    const client = getClient();
+    if (!client?.isReady?.()) {
+      return res.status(503).json({ error: 'บอทยังไม่พร้อมเชื่อมต่อกับ Discord' });
+    }
+
+    try {
+      const freshUser = await client.user.fetch(true).catch(() => client.user);
+      const freshApp = await client.application.fetch().catch(() => client.application);
+      const guildId = String(req.query.guildId || '').trim();
+      const guild = guildId ? client.guilds.cache.get(guildId) : null;
+      const me = guild ? await guild.members.fetchMe().catch(() => guild.members.me) : null;
+
+      return res.json({
+        profile: {
+          username: freshUser.username || '',
+          tag: freshUser.tag || '',
+          avatarUrl: freshUser.displayAvatarURL({ extension: 'png', size: 256 }),
+          bannerUrl: freshUser.bannerURL({ size: 1024 }) || '',
+          description: freshApp?.description || '',
+          nickname: me?.nickname || '',
+          presence: store.getSettings().presence,
+        },
+      });
+    } catch (err) {
+      console.error('[Dashboard Get Profile Error]', err);
+      return res.status(500).json({ error: err.message || 'ดึงข้อมูลโปรไฟล์บอทไม่สำเร็จ' });
+    }
+  });
+
+  app.post('/api/bot/profile', requireAuth, async (req, res) => {
+    const client = getClient();
+    if (!client?.isReady?.()) {
+      return res.status(503).json({ error: 'บอทยังไม่พร้อมเชื่อมต่อกับ Discord' });
+    }
+
+    const {
+      guildId,
+      username,
+      nickname,
+      description,
+      avatarData,
+      clearAvatar,
+      bannerData,
+      clearBanner,
+      presence,
+    } = req.body || {};
+
+    const updated = [];
+    const warnings = [];
+
+    // 1. รูปโปรไฟล์ (Avatar)
+    try {
+      if (clearAvatar) {
+        await client.user.setAvatar(null);
+        updated.push('ลบรูปโปรไฟล์แล้ว');
+      } else if (avatarData) {
+        await client.user.setAvatar(resolveImageInput(avatarData));
+        updated.push('เปลี่ยนรูปโปรไฟล์แล้ว');
+      }
+    } catch (err) {
+      warnings.push(`เปลี่ยนรูปโปรไฟล์ไม่สำเร็จ: ${err.message || err}`);
+    }
+
+    // 2. แบนเนอร์โปรไฟล์ (Banner)
+    try {
+      if (clearBanner) {
+        await client.user.setBanner(null);
+        updated.push('ลบแบนเนอร์โปรไฟล์แล้ว');
+      } else if (bannerData) {
+        await client.user.setBanner(resolveImageInput(bannerData));
+        updated.push('เปลี่ยนแบนเนอร์โปรไฟล์แล้ว');
+      }
+    } catch (err) {
+      warnings.push(`เปลี่ยนแบนเนอร์โปรไฟล์ไม่สำเร็จ: ${err.message || err}`);
+    }
+
+    // 3. ชื่อบอท (Global Username)
+    if (typeof username === 'string' && username.trim() && username.trim() !== client.user.username) {
+      try {
+        await client.user.setUsername(username.trim());
+        updated.push('เปลี่ยนชื่อบอทแล้ว');
+      } catch (err) {
+        warnings.push(`เปลี่ยนชื่อบอทไม่สำเร็จ (Discord จำกัด 2 ครั้ง/ชม.): ${err.message || err}`);
+      }
+    }
+
+    // 4. ชื่อเล่นในเซิร์ฟเวอร์ (Server Nickname)
+    if (guildId && typeof nickname === 'string') {
+      const guild = client.guilds.cache.get(guildId);
+      if (guild) {
+        try {
+          const me = await guild.members.fetchMe().catch(() => guild.members.me);
+          const nextNick = nickname.trim() || null;
+          if (me && (me.nickname || null) !== nextNick) {
+            await me.setNickname(nextNick);
+            updated.push('เปลี่ยนชื่อเล่นในเซิร์ฟเวอร์แล้ว');
+          }
+        } catch (err) {
+          warnings.push(`เปลี่ยนชื่อเล่นในเซิร์ฟเวอร์ไม่สำเร็จ: ${err.message || err}`);
+        }
+      }
+    }
+
+    // 5. คำอธิบายบอท (About Me / Bio)
+    if (typeof description === 'string') {
+      try {
+        const freshApp = await client.application.fetch().catch(() => client.application);
+        if ((freshApp?.description || '') !== description.trim()) {
+          await client.application.edit({ description: description.trim() });
+          updated.push('อัปเดตคำอธิบายเกี่ยวกับบอทแล้ว');
+        }
+      } catch (err) {
+        warnings.push(`อัปเดต Bio ไม่สำเร็จ: ${err.message || err}`);
+      }
+    }
+
+    // 6. สถานะและกิจกรรมบอท (Presence)
+    if (presence && typeof presence === 'object') {
+      try {
+        const saved = await store.updateSettings({ presence }, client);
+        applyBotPresence(client, saved.settings.presence);
+        updated.push('อัปเดตสถานะบอทแล้ว');
+      } catch (err) {
+        warnings.push(`อัปเดตสถานะบอทไม่สำเร็จ: ${err.message || err}`);
+      }
+    }
+
+    const freshUser = await client.user.fetch(true).catch(() => client.user);
+    const freshApp = await client.application.fetch().catch(() => client.application);
+    const guild = guildId ? client.guilds.cache.get(guildId) : null;
+    const me = guild ? await guild.members.fetchMe().catch(() => guild.members.me) : null;
+
+    return res.json({
+      ok: warnings.length === 0,
+      updated,
+      warnings,
+      profile: {
+        username: freshUser.username || '',
+        tag: freshUser.tag || '',
+        avatarUrl: freshUser.displayAvatarURL({ extension: 'png', size: 256 }),
+        bannerUrl: freshUser.bannerURL({ size: 1024 }) || '',
+        description: freshApp?.description || '',
+        nickname: me?.nickname || '',
+        presence: store.getSettings().presence,
+      },
+    });
+  });
+
   // เสิร์ฟหน้าเว็บ Dashboard หลักที่ /
   app.get('/', (_req, res) => {
     res.sendFile(path.join(publicDir, 'index.html'));
@@ -310,4 +493,5 @@ function attachDashboard(app, getClient, getRuntimeState) {
 
 module.exports = {
   attachDashboard,
+  applyBotPresence,
 };

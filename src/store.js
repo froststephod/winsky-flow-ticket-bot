@@ -7,6 +7,8 @@ const DATA_DIR = path.resolve(__dirname, '..', 'data');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const BACKUP_MARKER = '[WINSKY_SETTINGS_BACKUP]';
 const VALID_STYLES = new Set(['Secondary', 'Primary', 'Success', 'Danger']);
+const VALID_STATUSES = new Set(['online', 'idle', 'dnd', 'invisible']);
+const VALID_ACTIVITIES = new Set(['Custom', 'Playing', 'Watching', 'Listening', 'Competing', 'None']);
 
 function buildDefaultSettings() {
   return {
@@ -18,6 +20,11 @@ function buildDefaultSettings() {
     backupChannelId: config.backupChannelId || '',
     sendDmLog: true,
     maxTicketsPerType: config.maxTicketsPerType || 1,
+    presence: {
+      status: 'online',
+      activityType: 'Watching',
+      activityText: 'WINSKY FLOW · Support',
+    },
     controls: {
       closeLabel: 'ปิด Ticket',
       reopenLabel: 'เปิดใหม่',
@@ -73,6 +80,18 @@ function normalizeSettings(input = {}) {
       10,
       Math.max(1, Number.parseInt(input.maxTicketsPerType ?? base.maxTicketsPerType, 10) || 1)
     ),
+    presence: {
+      status: VALID_STATUSES.has(input.presence?.status)
+        ? input.presence.status
+        : base.presence.status,
+      activityType: VALID_ACTIVITIES.has(input.presence?.activityType)
+        ? input.presence.activityType
+        : base.presence.activityType,
+      activityText:
+        typeof input.presence?.activityText === 'string'
+          ? input.presence.activityText.trim().slice(0, 128)
+          : base.presence.activityText,
+    },
     controls: {
       closeLabel:
         String(input.controls?.closeLabel || base.controls.closeLabel).trim().slice(0, 40) ||
@@ -233,6 +252,10 @@ async function updateSettings(patch, client) {
   const next = normalizeSettings({
     ...currentSettings,
     ...patch,
+    presence: {
+      ...currentSettings.presence,
+      ...(patch.presence || {}),
+    },
     controls: {
       ...currentSettings.controls,
       ...(patch.controls || {}),

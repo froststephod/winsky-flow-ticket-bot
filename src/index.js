@@ -9,7 +9,7 @@ const {
 } = require('discord.js');
 const config = require('./config');
 const store = require('./store');
-const { attachDashboard } = require('./dashboard');
+const { attachDashboard, applyBotPresence } = require('./dashboard');
 const { registerSlashCommands, registerSlashCommandsForGuild } = require('./commands');
 const { syncApplicationEmojis } = require('./emojis');
 const { buildTicketPanelPayload } = require('./panel');
@@ -86,6 +86,7 @@ function createBotClient(withMessageContent) {
     }
 
     await store.loadSettingsFromDiscord(readyClient);
+    applyBotPresence(readyClient, store.getSettings().presence);
     await syncApplicationEmojis(readyClient);
 
     const appId = config.clientId || readyClient.application.id;
