@@ -85,8 +85,8 @@ function createBotClient(withMessageContent) {
       );
     }
 
-    await store.loadSettingsFromDiscord(readyClient);
-    applyBotPresence(readyClient, store.getSettings().presence);
+    await store.loadAllGuildSettingsFromDiscord(readyClient);
+    applyBotPresence(readyClient, store.getGlobalPresence());
     await syncApplicationEmojis(readyClient);
 
     const appId = config.clientId || readyClient.application.id;
@@ -95,6 +95,7 @@ function createBotClient(withMessageContent) {
 
   bot.on(Events.GuildCreate, async (guild) => {
     console.log(`[Bot] เข้าร่วมเซิร์ฟเวอร์ ${guild.name} (${guild.id})`);
+    await store.loadGuildSettingsFromDiscord(guild, bot);
     const appId = config.clientId || bot.application.id;
     try {
       await registerSlashCommandsForGuild(appId, guild.id, guild.name);
@@ -125,7 +126,7 @@ async function handleInteraction(interaction) {
 
           await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-          await targetChannel.send(buildTicketPanelPayload());
+          await targetChannel.send(buildTicketPanelPayload(interaction.guildId));
 
           return interaction.editReply({
             content: `✅ ส่ง Ticket Panel ไปที่ <#${targetChannel.id}> เรียบร้อยแล้ว`,

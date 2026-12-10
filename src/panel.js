@@ -41,11 +41,11 @@ function resolveTypeEmoji(type) {
 }
 
 /**
- * สร้างข้อความ Ticket Panel แบบ Discord Components V2 จากค่าตั้งค่าล่าสุด
- * รองรับหัวข้อ + ข้อความรายละเอียด + เลือกตำแหน่งแบนเนอร์ (บน/ล่าง) + เลือกใส่กรอบการ์ดได้
+ * สร้างข้อความ Ticket Panel แบบ Discord Components V2 จากค่าตั้งค่าของเซิร์ฟเวอร์นั้น
+ * รองรับหัวข้อ + ข้อความรายละเอียด + เลือกตำแหน่งแบนเนอร์ (บน/ล่าง) + เลือกใส่กรอบการ์ด + ปุ่ม/Dropdown
  */
-function buildTicketPanelPayload(settingsOverride = null) {
-  const settings = settingsOverride || store.getSettings();
+function buildTicketPanelPayload(guildId, settingsOverride = null) {
+  const settings = settingsOverride || store.getSettings(guildId);
   const files = [];
   let mediaUrl = settings.bannerUrl;
 
@@ -189,8 +189,8 @@ function buildTicketPanelPayload(settingsOverride = null) {
 /**
  * สร้างข้อความต้อนรับภายในห้อง Ticket (Components V2 Container)
  */
-function buildTicketWelcomePayload({ user, ticketType, staffRoleIds }) {
-  const settings = store.getSettings();
+function buildTicketWelcomePayload({ guildId, user, ticketType, staffRoleIds }) {
+  const settings = store.getSettings(guildId);
   const staffMentions = staffRoleIds.length
     ? staffRoleIds.map((id) => `<@&${id}>`).join(' ')
     : 'ทีมงาน';
@@ -242,8 +242,8 @@ function buildTicketWelcomePayload({ user, ticketType, staffRoleIds }) {
 /**
  * ข้อความเมื่อปิด Ticket (ให้เลือก เปิดใหม่ หรือ ลบห้อง)
  */
-function buildTicketClosedPayload({ closedByLabel, ownerId, dmSent, dmEnabled }) {
-  const settings = store.getSettings();
+function buildTicketClosedPayload({ guildId, closedByLabel, ownerId, dmSent, dmEnabled }) {
+  const settings = store.getSettings(guildId);
   const closeEmoji = getEmoji('close');
   const reopenEmoji = getEmoji('reopen');
   const deleteEmoji = getEmoji('delete');
@@ -295,6 +295,7 @@ function buildTicketClosedPayload({ closedByLabel, ownerId, dmSent, dmEnabled })
  * การ์ดสรุปและประวัติแชทที่ส่งเข้า DM ส่วนตัว (ดีไซน์โปร่ง มินิมอล อ่านสบายตา)
  */
 function buildTicketDmLogPayload({
+  guildId,
   guildName,
   channelName,
   ticketTypeLabel,
@@ -305,7 +306,7 @@ function buildTicketDmLogPayload({
   txtFilename,
   txtBuffer,
 }) {
-  const settings = store.getSettings();
+  const settings = store.getSettings(guildId);
   const closeEmoji = getEmoji('close');
   const closedAt = new Intl.DateTimeFormat('th-TH', {
     dateStyle: 'medium',
@@ -358,8 +359,8 @@ function buildTicketDmLogPayload({
 /**
  * ข้อความเมื่อเปิด Ticket กลับมาใช้งานอีกครั้ง
  */
-function buildTicketReopenedPayload({ reopenedById, ownerId }) {
-  const settings = store.getSettings();
+function buildTicketReopenedPayload({ guildId, reopenedById, ownerId }) {
+  const settings = store.getSettings(guildId);
   const reopenEmoji = getEmoji('reopen');
   const container = new ContainerBuilder()
     .setAccentColor(parseAccentColor(settings.accentColor, 0xd4d4d8))

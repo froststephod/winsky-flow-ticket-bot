@@ -36,17 +36,17 @@ function parseTicketTopic(topic) {
   };
 }
 
-function isStaffOrAdmin(member) {
+function isStaffOrAdmin(member, guildId) {
   if (!member) return false;
   if (member.permissions?.has(PermissionFlagsBits.Administrator)) return true;
   if (member.permissions?.has(PermissionFlagsBits.ManageChannels)) return true;
-  const settings = store.getSettings();
+  const settings = store.getSettings(guildId || member.guild?.id);
   return settings.staffRoleIds.some((roleId) => member.roles?.cache?.has(roleId));
 }
 
 function listGuildTickets(guild) {
   if (!guild) return [];
-  const settings = store.getSettings();
+  const settings = store.getSettings(guild.id);
   const tickets = [];
 
   for (const ch of guild.channels.cache.values()) {
@@ -80,8 +80,9 @@ async function closeTicketChannel({ client, guild, channel, closedByTag, closedB
     return { alreadyClosed: true, meta, dmSent: false };
   }
 
-  const settings = store.getSettings();
-  const ticketType = store.getTicketType(meta.typeKey);
+  const guildId = guild?.id || channel.guildId;
+  const settings = store.getSettings(guildId);
+  const ticketType = store.getTicketType(guildId, meta.typeKey);
   const ticketTypeLabel = ticketType?.label || meta.typeKey;
   const originalChannelName = channel.name;
 
@@ -100,6 +101,7 @@ async function closeTicketChannel({ client, guild, channel, closedByTag, closedB
   });
 
   const dmPayload = buildTicketDmLogPayload({
+    guildId,
     guildName: guild?.name || 'Discord Server',
     channelName: originalChannelName,
     ticketTypeLabel,
@@ -169,6 +171,7 @@ async function closeTicketChannel({ client, guild, channel, closedByTag, closedB
 
   await channel.send(
     buildTicketClosedPayload({
+      guildId,
       closedByLabel,
       ownerId: meta.ownerId,
       dmSent,
@@ -180,8 +183,9 @@ async function closeTicketChannel({ client, guild, channel, closedByTag, closedB
 }
 
 async function handleOpenTicket(interaction, typeKey) {
-  const settings = store.getSettings();
-  const ticketType = store.getTicketType(typeKey);
+  const guildId = interaction.guildId;
+  const settings = store.getSettings(guildId);
+  const ticketType = store.getTicketType(guildId, typeKey);
   if (!ticketType) {
     return interaction.reply({
       content: '❌ ไม่พบหมวดหมู่ Ticket นี้ในระบบ (อาจถูกลบจากหน้า Dashboard แล้ว)',
@@ -286,6 +290,7 @@ async function handleOpenTicket(interaction, typeKey) {
 
     await channel.send(
       buildTicketWelcomePayload({
+        guildId: guild.id,
         user,
         ticketType,
         staffRoleIds: validStaffRoleIds,
@@ -408,8 +413,9 @@ async function handleReopenTicket(interaction) {
     });
 
     // ย้ายห้องกลับไปหมวดหมู่เปิดใช้งานเดิม (หากเคยถูกย้ายไปหมวดหมู่ปิด)
-    const settings = store.getSettings();
-    const ticketType = store.getTicketType(meta.typeKey);
+    const guildId = interaction.guildId;
+    const settings = store.getSettings(guildId);
+    const ticketType = store.getTicketType(guildId, meta.typeKey);
     const openCategoryId = ticketType?.categoryId || settings.defaultCategoryId || null;
     if (openCategoryId && channel.parentId !== openCategoryId) {
       const openCategory = interaction.guild?.channels?.cache?.get(openCategoryId);
@@ -431,6 +437,7 @@ async function handleReopenTicket(interaction) {
 
     await channel.send(
       buildTicketReopenedPayload({
+        guildId,
         reopenedById: user.id,
         ownerId: meta.ownerId,
       })

@@ -71,7 +71,7 @@ function requireAuth(req, res, next) {
 
 function applyBotPresence(client, presence) {
   if (!client?.user) return;
-  const p = presence || store.getSettings().presence || {};
+  const p = presence || store.getGlobalPresence() || {};
   const status = p.status || 'online';
   const type = p.activityType || 'None';
   const text = (p.activityText || '').trim();
@@ -176,7 +176,6 @@ function attachDashboard(app, getClient, getRuntimeState) {
         lastError: runtime.lastError,
       },
       guilds,
-      settings: store.getSettings(),
     });
   });
 
@@ -227,17 +226,18 @@ function attachDashboard(app, getClient, getRuntimeState) {
       textChannels,
       roles,
       tickets,
+      settings: store.getSettings(guild.id),
     });
   });
 
-  app.get('/api/settings', requireAuth, (_req, res) => {
-    res.json({ settings: store.getSettings() });
+  app.get('/api/guild/:guildId/settings', requireAuth, (req, res) => {
+    res.json({ settings: store.getSettings(req.params.guildId) });
   });
 
-  app.put('/api/settings', requireAuth, async (req, res) => {
+  app.put('/api/guild/:guildId/settings', requireAuth, async (req, res) => {
     try {
       const client = getClient();
-      const result = await store.updateSettings(req.body || {}, client);
+      const result = await store.updateSettings(req.params.guildId, req.body || {}, client);
       res.json({
         ok: true,
         settings: result.settings,
@@ -271,7 +271,7 @@ function attachDashboard(app, getClient, getRuntimeState) {
     }
 
     try {
-      const sent = await channel.send(buildTicketPanelPayload());
+      const sent = await channel.send(buildTicketPanelPayload(guildId));
       return res.json({
         ok: true,
         channelName: channel.name,
@@ -357,7 +357,7 @@ function attachDashboard(app, getClient, getRuntimeState) {
           bannerUrl: freshUser.bannerURL({ size: 1024 }) || '',
           description: freshApp?.description || '',
           nickname: me?.nickname || '',
-          presence: store.getSettings().presence,
+          presence: store.getGlobalPresence(),
         },
       });
     } catch (err) {
@@ -456,8 +456,13 @@ function attachDashboard(app, getClient, getRuntimeState) {
     // 6. สถานะและกิจกรรมบอท (Presence)
     if (presence && typeof presence === 'object') {
       try {
-        const saved = await store.updateSettings({ presence }, client);
-        applyBotPresence(client, saved.settings.presence);
+        const targetGuildId = guildId || [...client.guilds.cache.keys()][0] || '';
+        if (targetGuildId) {
+          const saved = await store.updateSettings(targetGuildId, { presence }, client);
+          applyBotPresence(client, saved.settings.presence);
+        } else {
+          applyBotPresence(client, presence);
+        }
         updated.push('อัปเดตสถานะบอทแล้ว');
       } catch (err) {
         warnings.push(`อัปเดตสถานะบอทไม่สำเร็จ: ${err.message || err}`);
@@ -480,7 +485,7 @@ function attachDashboard(app, getClient, getRuntimeState) {
         bannerUrl: freshUser.bannerURL({ size: 1024 }) || '',
         description: freshApp?.description || '',
         nickname: me?.nickname || '',
-        presence: store.getSettings().presence,
+        presence: store.getGlobalPresence(),
       },
     });
   });
