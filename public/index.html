@@ -502,6 +502,62 @@
       overflow-x: auto;
     }
 
+    /* Bot Profile Preview Card (Discord style) */
+    .profile-card-preview {
+      background: #111214;
+      border: 1px solid #2b2d31;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .profile-banner-box {
+      height: 118px;
+      background: linear-gradient(135deg, #27272a 0%, #09090b 100%);
+      background-size: cover;
+      background-position: center;
+      position: relative;
+    }
+    .profile-body {
+      padding: 0 18px 18px;
+      position: relative;
+    }
+    .profile-avatar-wrap {
+      position: relative;
+      width: 86px;
+      height: 86px;
+      margin-top: -43px;
+      margin-bottom: 10px;
+    }
+    .profile-avatar-img {
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      border: 6px solid #111214;
+      background: #1e1f22;
+      object-fit: cover;
+      display: block;
+    }
+    .profile-status-dot {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 4px solid #111214;
+      background: #23a55a;
+    }
+    .profile-status-dot.idle { background: #f0b232; }
+    .profile-status-dot.dnd { background: #f23f43; }
+    .profile-status-dot.invisible { background: #80848e; }
+    .profile-bio-box {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #2b2d31;
+      font-size: 13px;
+      color: #dbdee1;
+      white-space: pre-wrap;
+    }
+
     @media (max-width: 960px) {
       .layout { grid-template-columns: 1fr; }
       .sidebar { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
@@ -552,6 +608,7 @@
       <nav class="sidebar">
         <button class="nav-btn active" data-tab="overview">ภาพรวม & ห้อง Ticket</button>
         <button class="nav-btn" data-tab="designer">ออกแบบ Panel & ปุ่ม</button>
+        <button class="nav-btn" data-tab="profile">โปรไฟล์บอท Discord</button>
         <button class="nav-btn" data-tab="settings">ตั้งค่าระบบ</button>
         <button class="nav-btn" data-tab="backup">สำรองข้อมูล</button>
       </nav>
@@ -642,6 +699,135 @@
                   <select id="sendPanelChannel"></select>
                 </div>
                 <button id="sendPanelBtn" class="btn btn-primary" style="width:100%;" type="button">ส่ง Ticket Panel เข้าห้องนี้</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: BOT PROFILE -->
+        <section id="tab-profile" class="tab-section">
+          <div class="designer-grid">
+            <div>
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2>รูปโปรไฟล์ & แบนเนอร์บอท</h2>
+                    <p class="hint">อัปโหลดไฟล์ PNG / JPG / GIF จากเครื่อง หรือวางลิงก์รูปภาพโดยตรงก็ได้</p>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label>รูปโปรไฟล์บอท (Avatar)</label>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                    <label class="btn btn-sm" style="cursor:pointer;">
+                      อัปโหลดรูป / GIF
+                      <input id="profileAvatarFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" />
+                    </label>
+                    <button id="clearAvatarBtn" class="btn btn-danger btn-sm" type="button">ลบรูปโปรไฟล์</button>
+                  </div>
+                  <input id="profileAvatarUrl" type="url" placeholder="หรือวางลิงก์รูปโปรไฟล์ https://..." />
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label>รูปแบนเนอร์โปรไฟล์บอท (Profile Banner)</label>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                    <label class="btn btn-sm" style="cursor:pointer;">
+                      อัปโหลดแบนเนอร์ / GIF
+                      <input id="profileBannerFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" />
+                    </label>
+                    <button id="clearBannerBtn" class="btn btn-danger btn-sm" type="button">ลบแบนเนอร์</button>
+                  </div>
+                  <input id="profileBannerUrl" type="url" placeholder="หรือวางลิงก์แบนเนอร์ https://..." />
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2>ชื่อบอท & คำอธิบาย (About Me)</h2>
+                  </div>
+                </div>
+
+                <div class="row-2">
+                  <div class="field">
+                    <label for="profileNickname">ชื่อเล่นในเซิร์ฟเวอร์นี้ (เปลี่ยนได้ทันทีไม่จำกัด)</label>
+                    <input id="profileNickname" type="text" placeholder="เช่น WINSKY FLOW" />
+                  </div>
+                  <div class="field">
+                    <label for="profileUsername">ชื่อบอทหลัก (Discord จำกัด 2 ครั้ง/ชม.)</label>
+                    <input id="profileUsername" type="text" placeholder="ชื่อ Username บอท" />
+                  </div>
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="profileBio">เกี่ยวกับบอท (About Me / Bio)</label>
+                  <textarea id="profileBio" placeholder="เขียนแนะนำร้านหรือรายละเอียดบอท..."></textarea>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2>สถานะ & กิจกรรมบอท (Presence)</h2>
+                    <p class="hint">บอทจะจำสถานะนี้และตั้งให้อัตโนมัติทุกครั้งที่ออนไลน์</p>
+                  </div>
+                </div>
+
+                <div class="row-2">
+                  <div class="field">
+                    <label for="profileStatus">สถานะออนไลน์</label>
+                    <select id="profileStatus">
+                      <option value="online">ออนไลน์ (Online - เขียว)</option>
+                      <option value="idle">ไม่อยู่ (Idle - เหลือง)</option>
+                      <option value="dnd">ห้ามรบกวน (DND - แดง)</option>
+                      <option value="invisible">ออฟไลน์ / ซ่อนตัว (Invisible)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="profileActivityType">รูปแบบข้อความสถานะ</label>
+                    <select id="profileActivityType">
+                      <option value="Custom">ข้อความอิสระ (Custom Status)</option>
+                      <option value="Watching">กำลังรับชม (Watching)</option>
+                      <option value="Playing">กำลังเล่น (Playing)</option>
+                      <option value="Listening">กำลังฟัง (Listening)</option>
+                      <option value="Competing">กำลังแข่งขัน (Competing)</option>
+                      <option value="None">ไม่แสดงข้อความสถานะ</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="profileActivityText">ข้อความสถานะ</label>
+                  <input id="profileActivityText" type="text" placeholder="เช่น WINSKY FLOW · Support" />
+                </div>
+              </div>
+            </div>
+
+            <div class="sticky-col">
+              <div class="card">
+                <div class="card-header">
+                  <h2>ตัวอย่างโปรไฟล์บน Discord</h2>
+                </div>
+                <div class="profile-card-preview">
+                  <div id="previewProfileBanner" class="profile-banner-box"></div>
+                  <div class="profile-body">
+                    <div class="profile-avatar-wrap">
+                      <img id="previewProfileAvatar" class="profile-avatar-img" src="/assets/emojis/ticket_question.png" alt="" />
+                      <span id="previewProfileStatusDot" class="profile-status-dot online"></span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <strong id="previewProfileDisplay" style="font-size:18px;">ticket</strong>
+                      <span class="discord-bot-tag">APP</span>
+                    </div>
+                    <div id="previewProfileHandle" class="hint" style="margin-top:2px;">ticket</div>
+                    <div id="previewProfileActivity" class="hint" style="margin-top:8px; color:#d4d4d8;"></div>
+                    <div id="previewProfileBio" class="profile-bio-box" style="display:none;"></div>
+                  </div>
+                </div>
+
+                <button id="saveProfileBtn" class="btn btn-primary" style="width:100%; margin-top:16px; padding:11px;" type="button">
+                  บันทึกโปรไฟล์บอทไปที่ Discord
+                </button>
               </div>
             </div>
           </div>
@@ -790,6 +976,18 @@
       savedSettings: null,
       draft: null,
       dirty: false,
+      profile: {
+        username: '',
+        nickname: '',
+        description: '',
+        avatarUrl: '',
+        bannerUrl: '',
+        pendingAvatarData: null,
+        clearAvatar: false,
+        pendingBannerData: null,
+        clearBanner: false,
+        presence: { status: 'online', activityType: 'Watching', activityText: '' },
+      },
     };
 
     const $ = (id) => document.getElementById(id);
@@ -1102,12 +1300,100 @@
       }
     };
 
+    async function loadBotProfile() {
+      try {
+        const q = state.guildId ? `?guildId=${encodeURIComponent(state.guildId)}` : '';
+        const res = await api(`/api/bot/profile${q}`);
+        const p = res.profile;
+        state.profile = {
+          username: p.username || '',
+          nickname: p.nickname || '',
+          description: p.description || '',
+          avatarUrl: p.avatarUrl || '',
+          bannerUrl: p.bannerUrl || '',
+          pendingAvatarData: null,
+          clearAvatar: false,
+          pendingBannerData: null,
+          clearBanner: false,
+          presence: { ...(p.presence || { status: 'online', activityType: 'Watching', activityText: '' }) },
+        };
+        $('profileUsername').value = state.profile.username;
+        $('profileNickname').value = state.profile.nickname;
+        $('profileBio').value = state.profile.description;
+        $('profileAvatarUrl').value = '';
+        $('profileBannerUrl').value = '';
+        $('profileStatus').value = state.profile.presence.status || 'online';
+        $('profileActivityType').value = state.profile.presence.activityType || 'Watching';
+        $('profileActivityText').value = state.profile.presence.activityText || '';
+        renderProfilePreview();
+      } catch (err) {
+        console.warn('loadBotProfile error:', err);
+      }
+    }
+
+    function renderProfilePreview() {
+      const p = state.profile;
+      const avatarSrc = p.clearAvatar
+        ? '/assets/emojis/ticket_question.png'
+        : p.pendingAvatarData || $('profileAvatarUrl').value.trim() || p.avatarUrl || '/assets/emojis/ticket_question.png';
+      $('previewProfileAvatar').src = avatarSrc;
+
+      const bannerSrc = p.clearBanner
+        ? ''
+        : p.pendingBannerData || $('profileBannerUrl').value.trim() || p.bannerUrl || '';
+      const bannerBox = $('previewProfileBanner');
+      bannerBox.style.backgroundImage = bannerSrc ? `url("${bannerSrc.replace(/"/g, '%22')}")` : '';
+
+      const nick = $('profileNickname').value.trim();
+      const uname = $('profileUsername').value.trim() || p.username || 'ticket';
+      $('previewProfileDisplay').textContent = nick || uname;
+      $('previewProfileHandle').textContent = `@${uname}`;
+
+      const status = $('profileStatus').value || 'online';
+      $('previewProfileStatusDot').className = `profile-status-dot ${status}`;
+
+      const actType = $('profileActivityType').value;
+      const actText = $('profileActivityText').value.trim();
+      const prefixMap = {
+        Custom: '',
+        Watching: 'กำลังรับชม ',
+        Playing: 'กำลังเล่น ',
+        Listening: 'กำลังฟัง ',
+        Competing: 'กำลังแข่งขัน ',
+        None: '',
+      };
+      $('previewProfileActivity').textContent =
+        actType !== 'None' && actText ? `${prefixMap[actType] || ''}${actText}` : '';
+
+      const bio = $('profileBio').value.trim();
+      const bioEl = $('previewProfileBio');
+      if (bio) {
+        bioEl.style.display = 'block';
+        bioEl.textContent = bio;
+      } else {
+        bioEl.style.display = 'none';
+      }
+    }
+
+    function readImageAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        if (file.size > 8 * 1024 * 1024) {
+          return reject(new Error('ไฟล์รูปต้องมีขนาดไม่เกิน 8 MB'));
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('อ่านไฟล์รูปไม่สำเร็จ'));
+        reader.readAsDataURL(file);
+      });
+    }
+
     async function loadGuildResources() {
       if (!state.guildId) return;
       try {
         const res = await api(`/api/guild/${state.guildId}/resources`);
         state.resources = res;
         renderSettingsForm();
+        await loadBotProfile();
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -1336,6 +1622,120 @@
         showToast('ไฟล์ JSON ไม่ถูกต้อง', 'error');
       } finally {
         e.target.value = '';
+      }
+    });
+
+    // Profile editor events
+    $('profileAvatarFile').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        state.profile.pendingAvatarData = await readImageAsDataUrl(file);
+        state.profile.clearAvatar = false;
+        $('profileAvatarUrl').value = '';
+        renderProfilePreview();
+        showToast('เลือกรูปโปรไฟล์แล้ว — กด "บันทึกโปรไฟล์บอทไปที่ Discord" เพื่อใช้งาน');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    $('profileBannerFile').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        state.profile.pendingBannerData = await readImageAsDataUrl(file);
+        state.profile.clearBanner = false;
+        $('profileBannerUrl').value = '';
+        renderProfilePreview();
+        showToast('เลือกแบนเนอร์แล้ว — กด "บันทึกโปรไฟล์บอทไปที่ Discord" เพื่อใช้งาน');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    $('clearAvatarBtn').addEventListener('click', () => {
+      state.profile.pendingAvatarData = null;
+      state.profile.clearAvatar = true;
+      $('profileAvatarUrl').value = '';
+      renderProfilePreview();
+    });
+
+    $('clearBannerBtn').addEventListener('click', () => {
+      state.profile.pendingBannerData = null;
+      state.profile.clearBanner = true;
+      $('profileBannerUrl').value = '';
+      renderProfilePreview();
+    });
+
+    ['profileAvatarUrl', 'profileBannerUrl', 'profileNickname', 'profileUsername', 'profileBio', 'profileStatus', 'profileActivityType', 'profileActivityText'].forEach((id) => {
+      $(id).addEventListener('input', () => {
+        if (id === 'profileAvatarUrl' && $(id).value.trim()) {
+          state.profile.pendingAvatarData = null;
+          state.profile.clearAvatar = false;
+        }
+        if (id === 'profileBannerUrl' && $(id).value.trim()) {
+          state.profile.pendingBannerData = null;
+          state.profile.clearBanner = false;
+        }
+        renderProfilePreview();
+      });
+      $(id).addEventListener('change', renderProfilePreview);
+    });
+
+    $('saveProfileBtn').addEventListener('click', async () => {
+      const btn = $('saveProfileBtn');
+      btn.disabled = true;
+      btn.textContent = 'กำลังอัปเดตโปรไฟล์บน Discord...';
+      try {
+        const avatarData = state.profile.pendingAvatarData || $('profileAvatarUrl').value.trim() || null;
+        const bannerData = state.profile.pendingBannerData || $('profileBannerUrl').value.trim() || null;
+
+        const res = await api('/api/bot/profile', {
+          method: 'POST',
+          body: JSON.stringify({
+            guildId: state.guildId,
+            username: $('profileUsername').value.trim(),
+            nickname: $('profileNickname').value,
+            description: $('profileBio').value,
+            avatarData,
+            clearAvatar: state.profile.clearAvatar,
+            bannerData,
+            clearBanner: state.profile.clearBanner,
+            presence: {
+              status: $('profileStatus').value,
+              activityType: $('profileActivityType').value,
+              activityText: $('profileActivityText').value.trim(),
+            },
+          }),
+        });
+
+        await loadBotProfile();
+        if (res.profile?.avatarUrl) {
+          $('botAvatar').src = res.profile.avatarUrl;
+          $('previewBotAvatar').src = res.profile.avatarUrl;
+        }
+        if (res.profile?.tag) {
+          $('botTag').textContent = res.profile.tag;
+          $('previewBotName').textContent = res.profile.nickname || res.profile.username;
+        }
+
+        if (res.warnings?.length) {
+          showToast(res.warnings[0], 'error');
+        } else if (res.updated?.length) {
+          showToast(`อัปเดตสำเร็จ: ${res.updated.join(', ')}`);
+        } else {
+          showToast('ข้อมูลโปรไฟล์เป็นปัจจุบันอยู่แล้ว');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'บันทึกโปรไฟล์บอทไปที่ Discord';
       }
     });
 
