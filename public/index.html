@@ -1017,22 +1017,17 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2>บันทึกถาวรแยกแต่ละเซิร์ฟเวอร์ (อัตโนมัติ ฟรี 100%)</h2>
-                <p class="hint">ทุกครั้งที่กดบันทึก บอทจะบันทึกค่าตั้งค่าของเซิร์ฟเวอร์นี้ลงห้องลับ <strong>#ticket-settings-db</strong> (ซ่อนจากสมาชิกทั่วไป) อัตโนมัติ ทำให้ไม่หายแม้ Render รีสตาร์ทหรืออัปเดตโค้ดใหม่ — หรือคุณจะเลือกห้องเก็บสำรองเองด้านล่างก็ได้</p>
+                <h2>ฐานข้อมูลภายนอก (External Database)</h2>
+                <p class="hint">เก็บค่าตั้งค่าแยกแต่ละเซิร์ฟเวอร์ไว้ภายนอก Discord (ไม่สร้างห้องลับในเซิร์ฟเวอร์ และข้อมูลไม่หายเมื่อ Render รีสตาร์ท)</p>
               </div>
             </div>
 
-            <div class="field">
-              <label for="backupChannelSelect">ห้องสำรองข้อมูลของเซิร์ฟเวอร์นี้ (เว้นว่าง = บอทสร้าง #ticket-settings-db ให้อัตโนมัติ)</label>
-              <select id="backupChannelSelect"></select>
-            </div>
-
-            <div id="backupEnvTip" style="display:none; margin-top:12px;">
-              <div class="hint" style="margin-bottom:6px;">ห้องเก็บข้อมูลสำรองของเซิร์ฟเวอร์นี้ถูกผูกเรียบร้อยแล้ว (โหลดคืนอัตโนมัติทุกครั้งที่บอทเริ่มทำงาน):</div>
-              <div class="code-box">
-                <span id="backupEnvCode"></span>
-                <button id="copyBackupEnvBtn" class="btn btn-sm" type="button">คัดลอก</button>
+            <div id="dbStatusBox" class="switch-row" style="margin-bottom:0;">
+              <div>
+                <strong id="dbProviderTitle" style="font-size:14px;">กำลังตรวจสอบฐานข้อมูล...</strong>
+                <div id="dbProviderDesc" class="hint"></div>
               </div>
+              <span id="dbStatusPill" class="status-pill closed">-</span>
             </div>
           </div>
 
@@ -1359,7 +1354,6 @@
       buildSelectOptions($('defaultCategorySelect'), state.resources.categories, s.defaultCategoryId, '— ไม่กำหนด (สร้างนอกหมวดหมู่) —');
       buildSelectOptions($('closedCategorySelect'), state.resources.categories, s.closedCategoryId, '— ไม่ย้าย (อยู่ในหมวดหมู่เดิม) —');
       buildSelectOptions($('logChannelSelect'), state.resources.textChannels, s.logChannelId, '— ไม่ส่งเข้าห้องแอดมิน (ส่งแค่ DM) —');
-      buildSelectOptions($('backupChannelSelect'), state.resources.textChannels, s.backupChannelId, '— ยังไม่ได้เลือกห้องสำรองข้อมูล —');
       buildSelectOptions($('sendPanelChannel'), state.resources.textChannels, $('sendPanelChannel').value, '— เลือกห้องที่ต้องการส่ง Panel —');
 
       // Staff roles chips
@@ -1380,19 +1374,37 @@
           .join('');
       }
 
-      updateBackupEnvTip();
+      renderStorageStatus(state.overview?.storage);
       renderTicketTypesEditor();
       renderPreview();
       renderOverview();
     }
 
-    function updateBackupEnvTip() {
-      const id = state.draft?.backupChannelId;
-      if (id) {
-        $('backupEnvTip').style.display = 'block';
-        $('backupEnvCode').textContent = `SETTINGS_BACKUP_CHANNEL_ID=${id}`;
+    function renderStorageStatus(storage) {
+      if (!storage) return;
+      const titleEl = $('dbProviderTitle');
+      const descEl = $('dbProviderDesc');
+      const pillEl = $('dbStatusPill');
+
+      if (storage.provider === 'github_gist') {
+        titleEl.textContent = 'Private GitHub Gist Database';
+        descEl.textContent = storage.lastSyncError
+          ? `พบข้อผิดพลาด: ${storage.lastSyncError}`
+          : `เชื่อมต่อแล้ว · จัดเก็บแยกตามเซิร์ฟเวอร์ (${storage.guildCount || 0} เซิร์ฟเวอร์)${storage.lastSyncAt ? ` · ซิงก์ล่าสุด ${new Date(storage.lastSyncAt).toLocaleTimeString('th-TH')}` : ''}`;
+        pillEl.textContent = storage.lastSyncError ? 'มีปัญหา' : 'เชื่อมต่อแล้ว';
+        pillEl.className = `status-pill ${storage.lastSyncError ? 'closed' : 'open'}`;
+      } else if (storage.provider === 'upstash_redis') {
+        titleEl.textContent = 'Upstash Redis Database';
+        descEl.textContent = storage.lastSyncError
+          ? `พบข้อผิดพลาด: ${storage.lastSyncError}`
+          : `เชื่อมต่อแล้ว · จัดเก็บแยกตามเซิร์ฟเวอร์ (${storage.guildCount || 0} เซิร์ฟเวอร์)`;
+        pillEl.textContent = storage.lastSyncError ? 'มีปัญหา' : 'เชื่อมต่อแล้ว';
+        pillEl.className = `status-pill ${storage.lastSyncError ? 'closed' : 'open'}`;
       } else {
-        $('backupEnvTip').style.display = 'none';
+        titleEl.textContent = 'ยังไม่ได้เชื่อมฐานข้อมูลภายนอก (Local Only)';
+        descEl.textContent = 'กรุณาตั้งค่า GITHUB_GIST_TOKEN + GITHUB_GIST_ID (หรือ UPSTASH_REDIS_REST_URL + TOKEN) บน Render';
+        pillEl.textContent = 'ยังไม่เชื่อม';
+        pillEl.className = 'status-pill closed';
       }
     }
 
@@ -1664,12 +1676,6 @@
       markDirty(true);
     });
 
-    $('backupChannelSelect').addEventListener('change', (e) => {
-      state.draft.backupChannelId = e.target.value;
-      updateBackupEnvTip();
-      markDirty(true);
-    });
-
     $('maxTicketsInput').addEventListener('input', (e) => {
       state.draft.maxTicketsPerType = Number.parseInt(e.target.value, 10) || 1;
       markDirty(true);
@@ -1739,11 +1745,16 @@
         });
         state.savedSettings = structuredClone(res.settings);
         state.draft = structuredClone(res.settings);
+        if (res.storage && state.overview) {
+          state.overview.storage = res.storage;
+        }
         renderSettingsForm();
         markDirty(false);
-        const extra = res.backupResult?.backedUp
-          ? ` + สำรองถาวรลง #${res.backupResult.channelName || 'Discord'} แล้ว`
-          : '';
+        const extra = res.syncResult?.synced
+          ? ' + ซิงก์ลงฐานข้อมูลภายนอกแล้ว'
+          : res.syncResult?.reason && res.syncResult.reason !== 'not_configured'
+            ? ` (ซิงก์ภายนอกไม่สำเร็จ: ${res.syncResult.reason})`
+            : '';
         showToast(`บันทึกการตั้งค่าเซิร์ฟเวอร์นี้เรียบร้อยแล้ว${extra}`);
       } catch (err) {
         showToast(err.message, 'error');
@@ -1772,15 +1783,6 @@
         showToast(`ส่ง Ticket Panel ไปที่ #${res.channelName} เรียบร้อยแล้ว!`);
       } catch (err) {
         showToast(err.message, 'error');
-      }
-    });
-
-    $('copyBackupEnvBtn').addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText($('backupEnvCode').textContent);
-        showToast('คัดลอกค่า Environment Variable แล้ว');
-      } catch {
-        showToast('คัดลอกไม่สำเร็จ กรุณาก๊อปด้วยตัวเอง', 'error');
       }
     });
 
