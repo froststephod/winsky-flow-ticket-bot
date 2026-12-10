@@ -40,6 +40,7 @@ function resolveTypeEmoji(type) {
 
 /**
  * สร้างข้อความ Ticket Panel แบบ Discord Components V2 จากค่าตั้งค่าล่าสุด
+ * รองรับหัวข้อ + ข้อความรายละเอียด + เลือกตำแหน่งแบนเนอร์ (บน/ล่าง) + เลือกใส่กรอบการ์ดได้
  */
 function buildTicketPanelPayload(settingsOverride = null) {
   const settings = settingsOverride || store.getSettings();
@@ -51,26 +52,32 @@ function buildTicketPanelPayload(settingsOverride = null) {
     mediaUrl = 'attachment://ticket-banner.png';
   }
 
-  const components = [];
-
-  if (mediaUrl) {
-    const gallery = new MediaGalleryBuilder().addItems(
-      new MediaGalleryItemBuilder()
-        .setURL(mediaUrl)
-        .setDescription('Ticket Panel Banner')
-    );
-    components.push(gallery);
-  } else {
-    components.push(
-      new TextDisplayBuilder().setContent('## TICKET PANEL\nเลือกหัวข้อด้านล่างเพื่อเปิดห้อง Ticket')
-    );
+  // สร้างบล็อกข้อความ (ถ้าผู้ใช้กรอกหัวข้อหรือรายละเอียดไว้)
+  const titleText = (settings.panelTitle || '').trim();
+  const descText = (settings.panelDescription || '').trim();
+  let combinedText = '';
+  if (titleText && descText) {
+    combinedText = `### ${titleText}\n${descText}`;
+  } else if (titleText) {
+    combinedText = `### ${titleText}`;
+  } else if (descText) {
+    combinedText = descText;
   }
 
-  components.push(
-    new SeparatorBuilder()
-      .setDivider(true)
-      .setSpacing(SeparatorSpacingSize.Small)
-  );
+  const textBlock = combinedText ? new TextDisplayBuilder().setContent(combinedText) : null;
+  const mediaBlock = mediaUrl
+    ? new MediaGalleryBuilder().addItems(
+        new MediaGalleryItemBuilder()
+          .setURL(mediaUrl)
+          .setDescription('Ticket Panel Banner')
+      )
+    : null;
+
+  // Fallback กรณีไม่มีทั้งข้อความและรูป
+  const fallbackBlock =
+    !textBlock && !mediaBlock
+      ? new TextDisplayBuilder().setContent('## TICKET PANEL\nเลือกหัวข้อด้านล่างเพื่อเปิดห้อง Ticket')
+      : null;
 
   // แบ่งปุ่มเป็นแถวละไม่เกิน 5 ปุ่มตามข้อจำกัดของ Discord
   const allButtons = settings.ticketTypes.map((type) => {
@@ -91,8 +98,59 @@ function buildTicketPanelPayload(settingsOverride = null) {
     return btn;
   });
 
+  const actionRows = [];
   for (let i = 0; i < allButtons.length; i += 5) {
-    components.push(new ActionRowBuilder().addComponents(allButtons.slice(i, i + 5)));
+    actionRows.push(new ActionRowBuilder().addComponents(allButtons.slice(i, i + 5)));
+  }
+
+  const separator = new SeparatorBuilder()
+    .setDivider(true)
+    .setSpacing(SeparatorSpacingSize.Small);
+
+  const bannerAtBottom = settings.panelBannerPosition === 'bottom';
+
+  // โหมดมีกรอบการ์ด (ContainerBuilder)
+  if (settings.panelUseCard) {
+    const container = new ContainerBuilder().setAccentColor(
+      parseAccentColor(settings.accentColor, 0xd4d4d8)
+    );
+
+    if (bannerAtBottom) {
+      if (textBlock) container.addTextDisplayComponents(textBlock);
+      if (mediaBlock) container.addMediaGalleryComponents(mediaBlock);
+    } else {
+      if (mediaBlock) container.addMediaGalleryComponents(mediaBlock);
+      if (textBlock) container.addTextDisplayComponents(textBlock);
+    }
+
+    if (fallbackBlock) container.addTextDisplayComponents(fallbackBlock);
+
+    container.addSeparatorComponents(separator);
+    for (const row of actionRows) {
+      container.addActionRowComponents(row);
+    }
+
+    return {
+      flags: MessageFlags.IsComponentsV2,
+      components: [container],
+      files,
+    };
+  }
+
+  // โหมดเรียบหรูไม่มีกรอบ (Top-level Components V2)
+  const components = [];
+  if (bannerAtBottom) {
+    if (textBlock) components.push(textBlock);
+    if (mediaBlock) components.push(mediaBlock);
+  } else {
+    if (mediaBlock) components.push(mediaBlock);
+    if (textBlock) components.push(textBlock);
+  }
+  if (fallbackBlock) components.push(fallbackBlock);
+
+  components.push(separator);
+  for (const row of actionRows) {
+    components.push(row);
   }
 
   return {

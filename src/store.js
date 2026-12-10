@@ -13,6 +13,10 @@ const VALID_ACTIVITIES = new Set(['Custom', 'Playing', 'Watching', 'Listening', 
 function buildDefaultSettings() {
   return {
     bannerUrl: config.bannerUrl || '',
+    panelTitle: '',
+    panelDescription: '',
+    panelUseCard: false,
+    panelBannerPosition: 'top',
     accentColor: '#d4d4d8',
     defaultCategoryId: config.defaultCategoryId || '',
     staffRoleIds: [...config.staffRoleIds],
@@ -61,6 +65,18 @@ function normalizeSettings(input = {}) {
   const merged = {
     ...base,
     bannerUrl: typeof input.bannerUrl === 'string' ? input.bannerUrl.trim() : base.bannerUrl,
+    panelTitle:
+      typeof input.panelTitle === 'string'
+        ? input.panelTitle.trim().slice(0, 150)
+        : base.panelTitle,
+    panelDescription:
+      typeof input.panelDescription === 'string'
+        ? input.panelDescription.trim().slice(0, 2500)
+        : base.panelDescription,
+    panelUseCard:
+      typeof input.panelUseCard === 'boolean' ? input.panelUseCard : base.panelUseCard,
+    panelBannerPosition:
+      input.panelBannerPosition === 'bottom' ? 'bottom' : 'top',
     accentColor: sanitizeHexColor(input.accentColor || base.accentColor),
     defaultCategoryId:
       typeof input.defaultCategoryId === 'string'
