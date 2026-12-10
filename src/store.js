@@ -22,6 +22,7 @@ function buildDefaultSettings() {
     panelSelectPlaceholder: 'เลือกหัวข้อที่ต้องการติดต่อแอดมิน',
     accentColor: '#d4d4d8',
     defaultCategoryId: config.defaultCategoryId || '',
+    closedCategoryId: config.closedCategoryId || '',
     staffRoleIds: [...config.staffRoleIds],
     logChannelId: config.logChannelId || '',
     backupChannelId: config.backupChannelId || '',
@@ -93,6 +94,10 @@ function normalizeSettings(input = {}) {
       typeof input.defaultCategoryId === 'string'
         ? input.defaultCategoryId.trim()
         : base.defaultCategoryId,
+    closedCategoryId:
+      typeof input.closedCategoryId === 'string'
+        ? input.closedCategoryId.trim()
+        : base.closedCategoryId,
     staffRoleIds: Array.isArray(input.staffRoleIds)
       ? [...new Set(input.staffRoleIds.map((id) => String(id).trim()).filter(Boolean))]
       : base.staffRoleIds,

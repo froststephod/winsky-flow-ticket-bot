@@ -59,6 +59,7 @@ module.exports = {
   clientId: (process.env.CLIENT_ID || '').trim(),
   guildId: (process.env.GUILD_ID || '').trim(),
   defaultCategoryId: (process.env.CATEGORY_DEFAULT_ID || '').trim(),
+  closedCategoryId: (process.env.CATEGORY_CLOSED_ID || '').trim(),
   staffRoleIds: parseIdList(process.env.STAFF_ROLE_IDS),
   logChannelId: (process.env.LOG_CHANNEL_ID || '').trim(),
   backupChannelId: (process.env.SETTINGS_BACKUP_CHANNEL_ID || '').trim(),

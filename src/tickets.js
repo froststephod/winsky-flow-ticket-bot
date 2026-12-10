@@ -152,6 +152,21 @@ async function closeTicketChannel({ client, guild, channel, closedByTag, closedB
     reason: `Ticket closed by ${closedByTag}`,
   });
 
+  // ย้ายห้องที่ปิดแล้วไปหมวดหมู่เก็บประวัติ (ถ้าตั้งค่า closedCategoryId ไว้) โดยคงสิทธิ์เดิมไว้
+  if (settings.closedCategoryId && channel.parentId !== settings.closedCategoryId) {
+    const closedCategory = guild?.channels?.cache?.get(settings.closedCategoryId);
+    if (closedCategory && closedCategory.type === ChannelType.GuildCategory) {
+      await channel
+        .setParent(closedCategory.id, {
+          lockPermissions: false,
+          reason: `Move closed ticket to ${closedCategory.name}`,
+        })
+        .catch((err) => {
+          console.warn('[Ticket Move Closed Category Error]', err.message || err);
+        });
+    }
+  }
+
   await channel.send(
     buildTicketClosedPayload({
       closedByLabel,
@@ -391,6 +406,24 @@ async function handleReopenTicket(interaction) {
       }),
       reason: `Ticket reopened by ${user.tag}`,
     });
+
+    // ย้ายห้องกลับไปหมวดหมู่เปิดใช้งานเดิม (หากเคยถูกย้ายไปหมวดหมู่ปิด)
+    const settings = store.getSettings();
+    const ticketType = store.getTicketType(meta.typeKey);
+    const openCategoryId = ticketType?.categoryId || settings.defaultCategoryId || null;
+    if (openCategoryId && channel.parentId !== openCategoryId) {
+      const openCategory = interaction.guild?.channels?.cache?.get(openCategoryId);
+      if (openCategory && openCategory.type === ChannelType.GuildCategory) {
+        await channel
+          .setParent(openCategory.id, {
+            lockPermissions: false,
+            reason: `Move reopened ticket back to ${openCategory.name}`,
+          })
+          .catch((err) => {
+            console.warn('[Ticket Move Reopen Category Error]', err.message || err);
+          });
+      }
+    }
 
     if (interaction.message?.deletable) {
       await interaction.message.delete().catch(() => {});
