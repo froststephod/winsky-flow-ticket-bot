@@ -1017,18 +1017,18 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2>สำรองค่าตั้งค่าอัตโนมัติใน Discord (ฟรี 100%)</h2>
-                <p class="hint">Render แผนฟรีจะล้างไฟล์ในเครื่องทุกครั้งที่รีสตาร์ท/Deploy ใหม่ ให้เลือกห้อง Discord ลับไว้เก็บบันทึกค่าตั้งค่า เพื่อให้บอทโหลดคืนอัตโนมัติทุกครั้ง</p>
+                <h2>บันทึกถาวรแยกแต่ละเซิร์ฟเวอร์ (อัตโนมัติ ฟรี 100%)</h2>
+                <p class="hint">ทุกครั้งที่กดบันทึก บอทจะบันทึกค่าตั้งค่าของเซิร์ฟเวอร์นี้ลงห้องลับ <strong>#ticket-settings-db</strong> (ซ่อนจากสมาชิกทั่วไป) อัตโนมัติ ทำให้ไม่หายแม้ Render รีสตาร์ทหรืออัปเดตโค้ดใหม่ — หรือคุณจะเลือกห้องเก็บสำรองเองด้านล่างก็ได้</p>
               </div>
             </div>
 
             <div class="field">
-              <label for="backupChannelSelect">เลือกห้องลับสำหรับเก็บไฟล์ตั้งค่าสำรอง</label>
+              <label for="backupChannelSelect">ห้องสำรองข้อมูลของเซิร์ฟเวอร์นี้ (เว้นว่าง = บอทสร้าง #ticket-settings-db ให้อัตโนมัติ)</label>
               <select id="backupChannelSelect"></select>
             </div>
 
             <div id="backupEnvTip" style="display:none; margin-top:12px;">
-              <div class="hint" style="margin-bottom:6px;">นำค่านี้ไปเพิ่มใน Environment Variables ของ Render เพื่อให้โหลดคืนอัตโนมัติหลัง Deploy ใหม่:</div>
+              <div class="hint" style="margin-bottom:6px;">ห้องเก็บข้อมูลสำรองของเซิร์ฟเวอร์นี้ถูกผูกเรียบร้อยแล้ว (โหลดคืนอัตโนมัติทุกครั้งที่บอทเริ่มทำงาน):</div>
               <div class="code-box">
                 <span id="backupEnvCode"></span>
                 <button id="copyBackupEnvBtn" class="btn btn-sm" type="button">คัดลอก</button>
@@ -1531,7 +1531,12 @@
       try {
         const res = await api(`/api/guild/${state.guildId}/resources`);
         state.resources = res;
+        if (res.settings) {
+          state.savedSettings = structuredClone(res.settings);
+          state.draft = structuredClone(res.settings);
+        }
         renderSettingsForm();
+        markDirty(false);
         await loadBotProfile();
       } catch (err) {
         showToast(err.message, 'error');
@@ -1541,8 +1546,6 @@
     async function loadDashboard() {
       const overview = await api('/api/overview');
       state.overview = overview;
-      state.savedSettings = structuredClone(overview.settings);
-      state.draft = structuredClone(overview.settings);
 
       const guildSelect = $('guildSelect');
       guildSelect.innerHTML = overview.guilds
@@ -1555,8 +1558,6 @@
       if (state.guildId) {
         guildSelect.value = state.guildId;
         await loadGuildResources();
-      } else {
-        renderSettingsForm();
       }
       markDirty(false);
     }
@@ -1730,8 +1731,9 @@
     });
 
     $('saveAllBtn').addEventListener('click', async () => {
+      if (!state.guildId) return showToast('ไม่พบเซิร์ฟเวอร์ที่เลือก', 'error');
       try {
-        const res = await api('/api/settings', {
+        const res = await api(`/api/guild/${state.guildId}/settings`, {
           method: 'PUT',
           body: JSON.stringify(state.draft),
         });
@@ -1739,8 +1741,10 @@
         state.draft = structuredClone(res.settings);
         renderSettingsForm();
         markDirty(false);
-        const extra = res.backupResult?.backedUp ? ' + สำรองลง Discord แล้ว' : '';
-        showToast(`บันทึกการตั้งค่าเรียบร้อยแล้ว${extra}`);
+        const extra = res.backupResult?.backedUp
+          ? ` + สำรองถาวรลง #${res.backupResult.channelName || 'Discord'} แล้ว`
+          : '';
+        showToast(`บันทึกการตั้งค่าเซิร์ฟเวอร์นี้เรียบร้อยแล้ว${extra}`);
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -1753,7 +1757,7 @@
       }
       try {
         if (state.dirty) {
-          const saved = await api('/api/settings', {
+          const saved = await api(`/api/guild/${state.guildId}/settings`, {
             method: 'PUT',
             body: JSON.stringify(state.draft),
           });
