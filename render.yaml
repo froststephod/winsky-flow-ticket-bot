@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: winsky-flow-ticket-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: GUILD_ID
+        sync: false
+      - key: CATEGORY_QUESTION_ID
+        sync: false
+      - key: CATEGORY_PURCHASE_ID
+        sync: false
+      - key: CATEGORY_DEFAULT_ID
+        sync: false
+      - key: STAFF_ROLE_IDS
+        sync: false
+      - key: LOG_CHANNEL_ID
+        sync: false
+      - key: BANNER_URL
+        sync: false
+      - key: MAX_TICKETS_PER_TYPE
+        value: "1"
+      - key: ENABLE_WEB_SERVER
+        value: "true"
