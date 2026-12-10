@@ -1,0 +1,68 @@
+const {
+  ChannelType,
+  PermissionFlagsBits,
+  REST,
+  Routes,
+  SlashCommandBuilder,
+} = require('discord.js');
+const config = require('./config');
+
+const commands = [
+  new SlashCommandBuilder()
+    .setName('ticket-panel')
+    .setDescription('ส่ง Ticket Panel แบบ Components V2 (แบนเนอร์ + ปุ่ม 3 หมวดหมู่)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addChannelOption((opt) =>
+      opt
+        .setName('channel')
+        .setDescription('เลือกห้องที่ต้องการส่ง Panel (หากไม่เลือกจะส่งในห้องปัจจุบัน)')
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+        .setRequired(false)
+    ),
+
+  new SlashCommandBuilder()
+    .setName('ticket-close')
+    .setDescription('ปิดห้อง Ticket ปัจจุบัน (ล็อกสิทธิ์ผู้เปิดห้อง)'),
+
+  new SlashCommandBuilder()
+    .setName('ticket-delete')
+    .setDescription('ลบห้อง Ticket ปัจจุบัน (เฉพาะแอดมิน/ทีมงาน)'),
+
+  new SlashCommandBuilder()
+    .setName('ticket-add')
+    .setDescription('เพิ่มสมาชิกเข้ามาในห้อง Ticket นี้ (เฉพาะแอดมิน/ทีมงาน)')
+    .addUserOption((opt) =>
+      opt
+        .setName('user')
+        .setDescription('สมาชิกที่ต้องการเพิ่มเข้าห้อง Ticket')
+        .setRequired(true)
+    ),
+
+  new SlashCommandBuilder()
+    .setName('ticket-remove')
+    .setDescription('นำสมาชิกออกจากห้อง Ticket นี้ (เฉพาะแอดมิน/ทีมงาน)')
+    .addUserOption((opt) =>
+      opt
+        .setName('user')
+        .setDescription('สมาชิกที่ต้องการนำออกจากห้อง Ticket')
+        .setRequired(true)
+    ),
+];
+
+async function registerSlashCommands(clientId) {
+  const rest = new REST({ version: '10' }).setToken(config.token);
+  const body = commands.map((cmd) => cmd.toJSON());
+
+  if (config.guildId) {
+    await rest.put(Routes.applicationGuildCommands(clientId, config.guildId), { body });
+    console.log(`[Commands] ลงทะเบียน ${body.length} Slash Commands ไปที่ Guild ${config.guildId} เรียบร้อย`);
+  } else {
+    await rest.put(Routes.applicationCommands(clientId), { body });
+    console.log(`[Commands] ลงทะเบียน ${body.length} Global Slash Commands เรียบร้อย`);
+  }
+}
+
+module.exports = {
+  commands,
+  registerSlashCommands,
+};
