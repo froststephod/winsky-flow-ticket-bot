@@ -8,7 +8,7 @@ const {
   TextDisplayBuilder,
 } = require('discord.js');
 const config = require('./config');
-const { registerSlashCommands } = require('./commands');
+const { registerSlashCommands, registerSlashCommandsForGuild } = require('./commands');
 const { syncApplicationEmojis } = require('./emojis');
 const { buildTicketPanelPayload } = require('./panel');
 const {
@@ -29,6 +29,7 @@ if (!config.token) {
 let client;
 let botState = 'starting';
 let lastError = null;
+let gatewayCheck = null;
 
 // Health-check web server สำหรับ Render (Web Service)
 if (config.enableWebServer) {
@@ -38,6 +39,8 @@ if (config.enableWebServer) {
       status: 'ok',
       bot: client?.user?.tag || 'starting',
       state: botState,
+      gatewayCheck,
+      guilds: client?.guilds?.cache?.map((g) => ({ id: g.id, name: g.name })) || [],
       lastError,
     });
   });
@@ -81,29 +84,23 @@ function createBotClient(withMessageContent) {
     console.log(`[Bot] ออนไลน์แล้วในชื่อ ${readyClient.user.tag}`);
     if (!withMessageContent) {
       console.warn(
-        '[Warning] ยังไม่ได้เปิด Message Content Intent ใน Discord Developer Portal -> ไฟล์ Log แชทจะไม่เห็นข้อความที่ลูกค้าพิมพ์ (ไปเปิดที่ Bot -> สิทธิ์ในการเข้าถึงเนื้อหาข้อความ แล้วรีสตาร์ทบอท)'
+        '[Warning] ยังไม่ได้เปิด Message Content Intent ใน Discord Developer Portal -> ไฟล์ Log แชทจะไม่เห็นข้อความที่ลูกค้าพิมพ์'
       );
     }
 
     await syncApplicationEmojis(readyClient);
 
     const appId = config.clientId || readyClient.application.id;
-    try {
-      await registerSlashCommands(appId);
-    } catch (err) {
-      console.error('[Commands Register Error]', err.message || err);
-    }
+    await registerSlashCommands(appId, readyClient.guilds.cache);
   });
 
   bot.on(Events.GuildCreate, async (guild) => {
     console.log(`[Bot] เข้าร่วมเซิร์ฟเวอร์ ${guild.name} (${guild.id})`);
-    if (!config.guildId || guild.id === config.guildId) {
-      const appId = config.clientId || bot.application.id;
-      try {
-        await registerSlashCommands(appId);
-      } catch (err) {
-        console.error('[Commands Register Error]', err.message || err);
-      }
+    const appId = config.clientId || bot.application.id;
+    try {
+      await registerSlashCommandsForGuild(appId, guild.id, guild.name);
+    } catch (err) {
+      console.error('[Commands Register Error]', err.message || err);
     }
   });
 
@@ -208,9 +205,33 @@ async function handleInteraction(interaction) {
   }
 }
 
+async function checkDiscordGateway() {
+  try {
+    const res = await fetch('https://discord.com/api/v10/gateway/bot', {
+      headers: { Authorization: `Bot ${config.token}` },
+    });
+    const retryAfter = res.headers.get('retry-after');
+    gatewayCheck = {
+      httpStatus: res.status,
+      retryAfter: retryAfter || null,
+    };
+    console.log('[Discord Gateway Check]', JSON.stringify(gatewayCheck));
+    if (res.status === 429) {
+      const text = await res.text().catch(() => '');
+      lastError = `Discord HTTP 429 (retry-after: ${retryAfter || 'unknown'}s) ${text.slice(0, 120)}`;
+    }
+  } catch (err) {
+    gatewayCheck = { error: String(err?.message || err) };
+    console.error('[Discord Gateway Check Error]', err);
+  }
+}
+
 async function startBot() {
+  botState = 'checking_gateway';
+  console.log('[Bot] กำลังตรวจสอบและเชื่อมต่อ Discord Gateway (Node ' + process.version + ')...');
+  await checkDiscordGateway();
+
   botState = 'connecting_with_message_content';
-  console.log('[Bot] กำลังเชื่อมต่อ Discord Gateway (Node ' + process.version + ')...');
   client = createBotClient(true);
   try {
     await client.login(config.token);
