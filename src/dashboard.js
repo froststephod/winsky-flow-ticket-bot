@@ -176,6 +176,7 @@ function attachDashboard(app, getClient, getRuntimeState) {
         lastError: runtime.lastError,
       },
       guilds,
+      storage: store.getStorageStatus(),
     });
   });
 
@@ -236,12 +237,12 @@ function attachDashboard(app, getClient, getRuntimeState) {
 
   app.put('/api/guild/:guildId/settings', requireAuth, async (req, res) => {
     try {
-      const client = getClient();
-      const result = await store.updateSettings(req.params.guildId, req.body || {}, client);
+      const result = await store.updateSettings(req.params.guildId, req.body || {});
       res.json({
         ok: true,
         settings: result.settings,
-        backupResult: result.backupResult,
+        syncResult: result.syncResult,
+        storage: store.getStorageStatus(),
       });
     } catch (err) {
       console.error('[Dashboard Save Settings Error]', err);
@@ -458,7 +459,7 @@ function attachDashboard(app, getClient, getRuntimeState) {
       try {
         const targetGuildId = guildId || [...client.guilds.cache.keys()][0] || '';
         if (targetGuildId) {
-          const saved = await store.updateSettings(targetGuildId, { presence }, client);
+          const saved = await store.updateSettings(targetGuildId, { presence });
           applyBotPresence(client, saved.settings.presence);
         } else {
           applyBotPresence(client, presence);

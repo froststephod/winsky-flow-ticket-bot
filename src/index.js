@@ -85,7 +85,7 @@ function createBotClient(withMessageContent) {
       );
     }
 
-    await store.loadAllGuildSettingsFromDiscord(readyClient);
+    await store.loadFromExternalDb();
     applyBotPresence(readyClient, store.getGlobalPresence());
     await syncApplicationEmojis(readyClient);
 
@@ -95,7 +95,6 @@ function createBotClient(withMessageContent) {
 
   bot.on(Events.GuildCreate, async (guild) => {
     console.log(`[Bot] เข้าร่วมเซิร์ฟเวอร์ ${guild.name} (${guild.id})`);
-    await store.loadGuildSettingsFromDiscord(guild, bot);
     const appId = config.clientId || bot.application.id;
     try {
       await registerSlashCommandsForGuild(appId, guild.id, guild.name);
