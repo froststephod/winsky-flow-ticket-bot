@@ -328,9 +328,23 @@
     .preview-card-wrap.card-on {
       background: #232428;
       border: 1px solid #313338;
-      border-left: 4px solid #d4d4d8;
       border-radius: 10px;
       padding: 14px;
+    }
+    .preview-card-wrap.card-on.accent-on {
+      border-left: 4px solid #d4d4d8;
+    }
+    .preview-select-box {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: #1e1f22;
+      border: 1px solid #383a40;
+      border-radius: 8px;
+      color: #b5bac1;
+      font-size: 13.5px;
     }
     .preview-panel-text {
       color: #dbdee1;
@@ -685,6 +699,28 @@
                   <textarea id="panelDescriptionInput" style="min-height:115px;" placeholder="เช่น&#10;กรณีสอบถาม / สั่งซื้อสินค้า&#10;➜ กรุณาแจ้งรายละเอียดให้ครบถ้วน&#10;&#10;⏰ เวลาเปิด-ปิดร้าน&#10;12.00 - 02.00 น. (เปิดทุกวัน)"></textarea>
                 </div>
 
+                <div class="switch-row">
+                  <div>
+                    <strong style="font-size:14px;">เปิดกรอบการ์ดรอบ Panel</strong>
+                    <div class="hint">เปิด = มีกรอบการ์ดสีเทาเข้มล้อมข้อความและแบนเนอร์ / ปิด = เรียบหรูไม่มีกรอบ</div>
+                  </div>
+                  <label class="switch">
+                    <input id="panelUseCardSwitch" type="checkbox" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div id="panelAccentSwitchRow" class="switch-row" style="display:none;">
+                  <div>
+                    <strong style="font-size:14px;">แสดงแถบสีด้านซ้ายของกรอบ</strong>
+                    <div class="hint">ปิด = กรอบสีเทาเรียบๆ ทั้ง 4 ด้าน / เปิด = มีแถบสีด้านซ้ายตามสี Accent</div>
+                  </div>
+                  <label class="switch">
+                    <input id="panelShowAccentSwitch" type="checkbox" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
                 <div class="row-2">
                   <div class="field">
                     <label for="panelBannerPosition">ตำแหน่งรูปแบนเนอร์</label>
@@ -694,12 +730,17 @@
                     </select>
                   </div>
                   <div class="field">
-                    <label for="panelUseCardSelect">รูปแบบกล่อง Panel</label>
-                    <select id="panelUseCardSelect">
-                      <option value="false">แบบเรียบหรูไม่มีกรอบ</option>
-                      <option value="true">แบบกล่องการ์ดมีกรอบ + แถบสี</option>
+                    <label for="panelInputTypeSelect">รูปแบบตัวเลือกเปิด Ticket</label>
+                    <select id="panelInputTypeSelect">
+                      <option value="buttons">แบบปุ่มกด (Buttons)</option>
+                      <option value="select">แบบเมนูเลือกหัวข้อ (Dropdown)</option>
                     </select>
                   </div>
+                </div>
+
+                <div id="panelPlaceholderField" class="field" style="display:none;">
+                  <label for="panelSelectPlaceholderInput">ข้อความบนเมนู Dropdown</label>
+                  <input id="panelSelectPlaceholderInput" type="text" placeholder="เลือกหัวข้อที่ต้องการติดต่อแอดมิน" />
                 </div>
 
                 <div class="field" style="margin-bottom:0;">
@@ -736,9 +777,9 @@
                   <div id="previewCardWrap" class="preview-card-wrap">
                     <div id="previewTopSlot"></div>
                     <div id="previewBottomSlot"></div>
-                    <div class="preview-sep"></div>
-                    <div id="previewButtons" class="preview-btn-row"></div>
                   </div>
+                  <div id="previewSep" class="preview-sep"></div>
+                  <div id="previewButtons" class="preview-btn-row" style="margin-top:10px;"></div>
                 </div>
               </div>
 
@@ -1157,8 +1198,9 @@
       if (!state.draft) return;
       const s = state.draft;
       const wrap = $('previewCardWrap');
-      wrap.className = `preview-card-wrap ${s.panelUseCard ? 'card-on' : ''}`;
-      wrap.style.borderLeftColor = s.panelUseCard ? (s.accentColor || '#d4d4d8') : '';
+      wrap.className = `preview-card-wrap ${s.panelUseCard ? 'card-on' : ''} ${s.panelUseCard && s.panelShowAccent ? 'accent-on' : ''}`;
+      wrap.style.borderLeftColor = s.panelUseCard && s.panelShowAccent ? (s.accentColor || '#d4d4d8') : '';
+      $('previewSep').style.display = s.panelUseCard ? 'none' : 'block';
 
       const bannerSrc = s.bannerUrl || '/assets/ticket-banner.png';
       const bannerHtml = `<img class="preview-banner" src="${escapeHtml(bannerSrc)}" alt="Banner" />`;
@@ -1180,6 +1222,12 @@
       } else {
         $('previewTopSlot').innerHTML = bannerHtml;
         $('previewBottomSlot').innerHTML = textHtml;
+      }
+
+      if (s.panelInputType === 'select') {
+        const placeholder = s.panelSelectPlaceholder || 'เลือกหัวข้อที่ต้องการติดต่อแอดมิน';
+        $('previewButtons').innerHTML = `<div class="preview-select-box"><span>${escapeHtml(placeholder)}</span><span>⌄</span></div>`;
+        return;
       }
 
       const defaultIconMap = {
@@ -1289,7 +1337,12 @@
       $('panelTitleInput').value = s.panelTitle || '';
       $('panelDescriptionInput').value = s.panelDescription || '';
       $('panelBannerPosition').value = s.panelBannerPosition || 'top';
-      $('panelUseCardSelect').value = String(Boolean(s.panelUseCard));
+      $('panelUseCardSwitch').checked = Boolean(s.panelUseCard);
+      $('panelShowAccentSwitch').checked = Boolean(s.panelShowAccent);
+      $('panelAccentSwitchRow').style.display = s.panelUseCard ? 'flex' : 'none';
+      $('panelInputTypeSelect').value = s.panelInputType || 'buttons';
+      $('panelSelectPlaceholderInput').value = s.panelSelectPlaceholder || 'เลือกหัวข้อที่ต้องการติดต่อแอดมิน';
+      $('panelPlaceholderField').style.display = s.panelInputType === 'select' ? 'block' : 'none';
       $('maxTicketsInput').value = s.maxTicketsPerType || 1;
       $('sendDmLogSwitch').checked = Boolean(s.sendDmLog);
       $('closeLabelInput').value = s.controls?.closeLabel || 'ปิด Ticket';
@@ -1567,8 +1620,25 @@
       markDirty(true);
     });
 
-    $('panelUseCardSelect').addEventListener('change', (e) => {
-      state.draft.panelUseCard = e.target.value === 'true';
+    $('panelUseCardSwitch').addEventListener('change', (e) => {
+      state.draft.panelUseCard = e.target.checked;
+      $('panelAccentSwitchRow').style.display = e.target.checked ? 'flex' : 'none';
+      markDirty(true);
+    });
+
+    $('panelShowAccentSwitch').addEventListener('change', (e) => {
+      state.draft.panelShowAccent = e.target.checked;
+      markDirty(true);
+    });
+
+    $('panelInputTypeSelect').addEventListener('change', (e) => {
+      state.draft.panelInputType = e.target.value;
+      $('panelPlaceholderField').style.display = e.target.value === 'select' ? 'block' : 'none';
+      markDirty(true);
+    });
+
+    $('panelSelectPlaceholderInput').addEventListener('input', (e) => {
+      state.draft.panelSelectPlaceholder = e.target.value;
       markDirty(true);
     });
 
