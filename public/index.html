@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WINSKY FLOW — Ticket Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070709;
+      --surface: #111114;
+      --surface-2: #18181c;
+      --surface-3: #222228;
+      --border: #27272d;
+      --border-strong: #3a3a44;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --accent: #f4f4f5;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --primary: #5865f2;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top center, #18181f 0%, #070709 60%);
+      color: var(--text);
+      font-family: 'Noto Sans Thai', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* Login screen */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 410px;
+      background: rgba(17, 17, 20, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 28px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(12px);
+    }
+    .login-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .login-card h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      letter-spacing: 0.4px;
+    }
+    .login-card p {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* App shell */
+    .app-shell { display: none; min-height: 100vh; }
+    .app-shell.visible { display: flex; flex-direction: column; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(9, 9, 11, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      object-fit: cover;
+    }
+    .brand-title { font-weight: 700; font-size: 16px; letter-spacing: 0.6px; }
+    .brand-sub { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--dim); }
+    .dot.online { background: var(--success); box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .layout {
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 22px 20px 96px;
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 22px;
+    }
+
+    /* Sidebar nav */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: var(--surface); color: var(--text); }
+    .nav-btn.active {
+      background: var(--surface-2);
+      border-color: var(--border-strong);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Cards & inputs */
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .card h2 { margin: 0; font-size: 17px; font-weight: 600; }
+    .card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+    .hint { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 24px; font-weight: 700; }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: #d4d4d8;
+      margin-bottom: 6px;
+    }
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    input[type="url"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #a1a1aa; }
+    textarea { min-height: 78px; resize: vertical; }
+
+    .row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: var(--surface-3); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: #f4f4f5;
+      color: #09090b;
+      border-color: #ffffff;
+    }
+    .btn-primary:hover { background: #ffffff; }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.24); color: #fff; }
+    .btn-sm { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
+
+    /* Designer split */
+    .designer-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.95fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .sticky-col { position: sticky; top: 82px; }
+
+    /* Button Editor card */
+    .btn-item-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 12px;
+    }
+    .btn-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+    .btn-item-badge {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    /* Live Discord Preview */
+    .discord-preview {
+      background: #1a1a1e;
+      border: 1px solid #2b2d31;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .discord-msg-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .discord-msg-head img {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #2b2d31;
+    }
+    .discord-bot-tag {
+      background: #5865f2;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      margin-left: 4px;
+    }
+    .preview-banner {
+      width: 100%;
+      border-radius: 10px;
+      display: block;
+      border: 1px solid rgba(255,255,255,0.06);
+      max-height: 190px;
+      object-fit: cover;
+    }
+    .preview-sep {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+      margin: 12px 0;
+    }
+    .preview-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .d-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #f2f3f5;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: #2b2d31;
+    }
+    .d-btn.Primary { background: #5865f2; border-color: #5865f2; }
+    .d-btn.Success { background: #248046; border-color: #248046; }
+    .d-btn.Danger { background: #da373c; border-color: #da373c; }
+    .d-btn img { width: 17px; height: 17px; object-fit: contain; }
+
+    /* Staff role chips */
+    .role-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .role-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+    .role-chip.selected {
+      background: rgba(244, 244, 245, 0.12);
+      border-color: #e4e4e7;
+      color: #ffffff;
+    }
+    .role-dot { width: 9px; height: 9px; border-radius: 50%; }
+
+    /* Toggle switch */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #3f3f46;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .slider::before {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: #22c55e; }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+
+    /* Ticket table */
+    .ticket-list { display: flex; flex-direction: column; gap: 10px; }
+    .ticket-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .status-pill.open { background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .status-pill.closed { background: rgba(161, 161, 170, 0.15); color: #d4d4d8; border: 1px solid rgba(161, 161, 170, 0.3); }
+
+    /* Floating Save Bar */
+    .save-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(120px);
+      background: rgba(24, 24, 28, 0.96);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+      backdrop-filter: blur(12px);
+      transition: transform 0.22s ease;
+      z-index: 40;
+      max-width: calc(100vw - 32px);
+    }
+    .save-bar.show { transform: translateX(-50%) translateY(0); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: #18181c;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-10px);
+      transition: all 0.2s ease;
+      z-index: 60;
+      max-width: 380px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { border-color: rgba(239, 68, 68, 0.6); color: #fecaca; }
+    .toast.success { border-color: rgba(34, 197, 94, 0.55); color: #dcfce7; }
+
+    .code-box {
+      background: #09090b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      color: #e4e4e7;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      overflow-x: auto;
+    }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+      .nav-btn { width: auto; white-space: nowrap; }
+      .designer-grid { grid-template-columns: 1fr; }
+      .sticky-col { position: static; }
+      .row-2, .row-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <div id="loginView" class="login-wrap">
+    <form id="loginForm" class="login-card">
+      <div class="login-badge"><span class="dot online"></span> WINSKY FLOW · ADMIN</div>
+      <h1>Ticket Bot Dashboard</h1>
+      <p>เข้าสู่ระบบเพื่อจัดการหน้า Ticket Panel, ปุ่ม, หมวดหมู่ และประวัติแชท</p>
+      <div class="field">
+        <label for="passwordInput">รหัสผ่านผู้ดูแลระบบ</label>
+        <input id="passwordInput" type="password" placeholder="กรอกรหัสผ่าน DASHBOARD_PASSWORD" required autocomplete="current-password" />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%; padding:11px;">เข้าสู่ระบบ</button>
+    </form>
+  </div>
+
+  <!-- DASHBOARD SHELL -->
+  <div id="appShell" class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img id="botAvatar" class="brand-avatar" src="/assets/emojis/ticket_question.png" alt="" />
+        <div>
+          <div class="brand-title">WINSKY FLOW DASHBOARD</div>
+          <div class="brand-sub">
+            <span id="botDot" class="dot"></span>
+            <span id="botTag">กำลังโหลด...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <select id="guildSelect" style="width:auto; min-width:200px;"></select>
+        <button id="refreshBtn" class="btn btn-sm" type="button">รีเฟรชข้อมูล</button>
+        <button id="logoutBtn" class="btn btn-sm" type="button">ออกจากระบบ</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <nav class="sidebar">
+        <button class="nav-btn active" data-tab="overview">ภาพรวม & ห้อง Ticket</button>
+        <button class="nav-btn" data-tab="designer">ออกแบบ Panel & ปุ่ม</button>
+        <button class="nav-btn" data-tab="settings">ตั้งค่าระบบ</button>
+        <button class="nav-btn" data-tab="backup">สำรองข้อมูล</button>
+      </nav>
+
+      <div class="content">
+        <!-- TAB 1: OVERVIEW -->
+        <section id="tab-overview" class="tab-section active">
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">สถานะบอท</div>
+              <div id="kpiStatus" class="kpi-value">-</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">ห้อง Ticket ที่เปิดอยู่</div>
+              <div id="kpiOpenTickets" class="kpi-value">0</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">ปุ่มเปิด Ticket ทั้งหมด</div>
+              <div id="kpiButtons" class="kpi-value">0</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>ห้อง Ticket ในเซิร์ฟเวอร์</h2>
+                <p class="hint">จัดการปิดห้อง (ส่ง Log เข้า DM) หรือลบห้อง Ticket ได้จากตรงนี้เลย</p>
+              </div>
+              <button id="reloadTicketsBtn" class="btn btn-sm" type="button">โหลดรายการใหม่</button>
+            </div>
+            <div id="ticketList" class="ticket-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: PANEL DESIGNER -->
+        <section id="tab-designer" class="tab-section">
+          <div class="designer-grid">
+            <div>
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2>รูปแบนเนอร์ Ticket Panel</h2>
+                    <p class="hint">เว้นว่างไว้เพื่อใช้รูปแบนเนอร์ <strong>WINSKY FLOW</strong> เริ่มต้น</p>
+                  </div>
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label for="bannerUrlInput">ลิงก์รูปแบนเนอร์ (URL)</label>
+                  <input id="bannerUrlInput" type="url" placeholder="https://... (เว้นว่าง = ใช้รูป WINSKY FLOW)" />
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2>ปุ่มเปิด Ticket (<span id="btnCountLabel">0</span>/10)</h2>
+                    <p class="hint">เพิ่ม/ลบ/แก้ไขชื่อปุ่ม อิโมจิ สีปุ่ม หมวดหมู่ที่เปิดห้อง และข้อความต้อนรับได้อิสระ</p>
+                  </div>
+                  <button id="addTicketTypeBtn" class="btn btn-primary btn-sm" type="button">+ เพิ่มปุ่มใหม่</button>
+                </div>
+                <div id="ticketTypesEditor"></div>
+              </div>
+            </div>
+
+            <div class="sticky-col">
+              <div class="card">
+                <div class="card-header">
+                  <h2>ตัวอย่างบน Discord (Live Preview)</h2>
+                </div>
+                <div class="discord-preview">
+                  <div class="discord-msg-head">
+                    <img id="previewBotAvatar" src="/assets/emojis/ticket_question.png" alt="" />
+                    <div>
+                      <strong id="previewBotName">ticket</strong>
+                      <span class="discord-bot-tag">APP</span>
+                    </div>
+                  </div>
+                  <img id="previewBanner" class="preview-banner" src="/assets/ticket-banner.png" alt="Banner" />
+                  <div class="preview-sep"></div>
+                  <div id="previewButtons" class="preview-btn-row"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>ส่ง Panel เข้าห้อง Discord ทันที</h3>
+                <p class="hint" style="margin-bottom:12px;">บันทึกการตั้งค่าก่อน แล้วเลือกห้องที่ต้องการส่ง Panel ได้เลย</p>
+                <div class="field">
+                  <label for="sendPanelChannel">เลือกห้องข้อความ (Text Channel)</label>
+                  <select id="sendPanelChannel"></select>
+                </div>
+                <button id="sendPanelBtn" class="btn btn-primary" style="width:100%;" type="button">ส่ง Ticket Panel เข้าห้องนี้</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: GENERAL SETTINGS -->
+        <section id="tab-settings" class="tab-section">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>ตั้งค่าหมวดหมู่ & ยศทีมงาน</h2>
+                <p class="hint">เลือกจากรายชื่อจริงในเซิร์ฟเวอร์ Discord ของคุณได้เลย ไม่ต้องก๊อป ID เอง</p>
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="defaultCategorySelect">Category เริ่มต้นสำหรับห้อง Ticket</label>
+                <select id="defaultCategorySelect"></select>
+              </div>
+              <div class="field">
+                <label for="maxTicketsInput">จำนวนห้องสูงสุดต่อคน / หมวดหมู่</label>
+                <input id="maxTicketsInput" type="number" min="1" max="10" value="1" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>ยศแอดมิน / ทีมงานที่มองเห็นห้อง Ticket (คลิกเลือกได้หลายยศ)</label>
+              <div id="staffRolesPicker" class="role-chips"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>ระบบ Log ประวัติแชท</h2>
+                <p class="hint">ตั้งค่าการส่งประวัติการสนทนาเมื่อมีการปิด Ticket</p>
+              </div>
+            </div>
+
+            <div class="switch-row">
+              <div>
+                <strong style="font-size:14px;">ส่ง Log ประวัติแชทเข้า DM ส่วนตัวของลูกค้า</strong>
+                <div class="hint">ส่งการ์ดสรุป + แชทอ่านง่ายใน DM ทันทีที่กดปิด Ticket</div>
+              </div>
+              <label class="switch">
+                <input id="sendDmLogSwitch" type="checkbox" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="field" style="margin-bottom:0;">
+              <label for="logChannelSelect">ห้อง Log แอดมิน (ส่งสำเนาประวัติแชทเก็บไว้ในห้องนี้ด้วย — เลือกหรือไม่เลือกก็ได้)</label>
+              <select id="logChannelSelect"></select>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>ปุ่มควบคุมและสีการ์ดในห้อง Ticket</h2>
+              </div>
+            </div>
+            <div class="row-3">
+              <div class="field">
+                <label for="closeLabelInput">ชื่อปุ่มปิด Ticket</label>
+                <input id="closeLabelInput" type="text" />
+              </div>
+              <div class="field">
+                <label for="reopenLabelInput">ชื่อปุ่มเปิดใหม่</label>
+                <input id="reopenLabelInput" type="text" />
+              </div>
+              <div class="field">
+                <label for="deleteLabelInput">ชื่อปุ่มลบห้อง</label>
+                <input id="deleteLabelInput" type="text" />
+              </div>
+            </div>
+            <div class="field" style="max-width:220px; margin-bottom:0;">
+              <label for="accentColorInput">สีแถบด้านซ้ายของการ์ด (Hex)</label>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <input id="accentColorPicker" type="color" style="width:48px; height:40px; padding:2px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;" />
+                <input id="accentColorInput" type="text" placeholder="#d4d4d8" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: BACKUP -->
+        <section id="tab-backup" class="tab-section">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>สำรองค่าตั้งค่าอัตโนมัติใน Discord (ฟรี 100%)</h2>
+                <p class="hint">Render แผนฟรีจะล้างไฟล์ในเครื่องทุกครั้งที่รีสตาร์ท/Deploy ใหม่ ให้เลือกห้อง Discord ลับไว้เก็บบันทึกค่าตั้งค่า เพื่อให้บอทโหลดคืนอัตโนมัติทุกครั้ง</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="backupChannelSelect">เลือกห้องลับสำหรับเก็บไฟล์ตั้งค่าสำรอง</label>
+              <select id="backupChannelSelect"></select>
+            </div>
+
+            <div id="backupEnvTip" style="display:none; margin-top:12px;">
+              <div class="hint" style="margin-bottom:6px;">นำค่านี้ไปเพิ่มใน Environment Variables ของ Render เพื่อให้โหลดคืนอัตโนมัติหลัง Deploy ใหม่:</div>
+              <div class="code-box">
+                <span id="backupEnvCode"></span>
+                <button id="copyBackupEnvBtn" class="btn btn-sm" type="button">คัดลอก</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Export / Import ไฟล์ตั้งค่า (.json)</h2>
+                <p class="hint">ดาวน์โหลดเก็บไว้ในเครื่อง หรือนำเข้าไฟล์เดิมกลับมาได้ทันที</p>
+              </div>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="exportBtn" class="btn" type="button">ดาวน์โหลดไฟล์ตั้งค่า (.json)</button>
+              <label class="btn" style="cursor:pointer;">
+                นำเข้าไฟล์ตั้งค่า (.json)
+                <input id="importInput" type="file" accept=".json,application/json" style="display:none;" />
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- FLOATING SAVE BAR -->
+  <div id="saveBar" class="save-bar">
+    <span style="font-size:13.5px; color:#e4e4e7;">มีการแก้ไขที่ยังไม่ได้บันทึก</span>
+    <button id="resetUnsavedBtn" class="btn btn-sm" type="button">ยกเลิก</button>
+    <button id="saveAllBtn" class="btn btn-primary btn-sm" type="button">บันทึกการตั้งค่า</button>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const state = {
+      overview: null,
+      guildId: null,
+      resources: { categories: [], textChannels: [], roles: [], tickets: [] },
+      savedSettings: null,
+      draft: null,
+      dirty: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, type = 'success') {
+      const el = $('toast');
+      el.textContent = msg;
+      el.className = `toast show ${type}`;
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 3600);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+        ...opts,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 && url !== '/api/login') {
+          showLogin();
+        }
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    function showLogin() {
+      $('loginView').style.display = 'flex';
+      $('appShell').classList.remove('visible');
+    }
+
+    function showApp() {
+      $('loginView').style.display = 'none';
+      $('appShell').classList.add('visible');
+    }
+
+    function markDirty(val = true) {
+      state.dirty = val;
+      $('saveBar').classList.toggle('show', val);
+      renderPreview();
+    }
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function buildSelectOptions(selectEl, items, currentValue, emptyLabel) {
+      const opts = [`<option value="">${escapeHtml(emptyLabel)}</option>`];
+      for (const item of items) {
+        const label = item.parentName ? `#${item.name} (${item.parentName})` : item.name;
+        const selected = item.id === currentValue ? 'selected' : '';
+        opts.push(`<option value="${escapeHtml(item.id)}" ${selected}>${escapeHtml(label)}</option>`);
+      }
+      selectEl.innerHTML = opts.join('');
+    }
+
+    function renderOverview() {
+      const bot = state.overview?.bot;
+      $('botTag').textContent = bot?.tag || 'กำลังเชื่อมต่อ...';
+      $('botDot').className = `dot ${bot?.online ? 'online' : ''}`;
+      if (bot?.avatarUrl) {
+        $('botAvatar').src = bot.avatarUrl;
+        $('previewBotAvatar').src = bot.avatarUrl;
+      }
+      $('previewBotName').textContent = (bot?.tag || 'ticket').split('#')[0];
+
+      $('kpiStatus').textContent = bot?.online ? 'ออนไลน์' : 'กำลังเชื่อมต่อ';
+      $('kpiStatus').style.color = bot?.online ? '#86efac' : '#fde047';
+      const openCount = state.resources.tickets.filter((t) => t.status === 'open').length;
+      $('kpiOpenTickets').textContent = String(openCount);
+      $('kpiButtons').textContent = String(state.draft?.ticketTypes?.length || 0);
+
+      renderTicketList();
+    }
+
+    function renderTicketList() {
+      const listEl = $('ticketList');
+      const tickets = state.resources.tickets || [];
+      if (tickets.length === 0) {
+        listEl.innerHTML = '<div class="hint" style="padding:10px 0;">ยังไม่มีห้อง Ticket ในเซิร์ฟเวอร์นี้</div>';
+        return;
+      }
+
+      listEl.innerHTML = tickets
+        .map(
+          (t) => `
+          <div class="ticket-row">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <strong>#${escapeHtml(t.name)}</strong>
+                <span class="status-pill ${t.status}">${t.status === 'open' ? 'เปิดอยู่' : 'ปิดแล้ว'}</span>
+                <span class="btn-item-badge">${escapeHtml(t.typeLabel)}</span>
+              </div>
+              <div class="hint">Owner ID: ${escapeHtml(t.ownerId)}${t.parentName ? ` · หมวดหมู่: ${escapeHtml(t.parentName)}` : ''}</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              ${
+                t.status === 'open'
+                  ? `<button class="btn btn-sm" onclick="closeTicketFromWeb('${escapeHtml(t.id)}')">ปิด Ticket</button>`
+                  : ''
+              }
+              <button class="btn btn-danger btn-sm" onclick="deleteTicketFromWeb('${escapeHtml(t.id)}', '${escapeHtml(t.name)}')">ลบห้อง</button>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    function renderPreview() {
+      if (!state.draft) return;
+      $('previewBanner').src = state.draft.bannerUrl || '/assets/ticket-banner.png';
+
+      const defaultIconMap = {
+        question: '/assets/emojis/ticket_question.png',
+        purchase: '/assets/emojis/ticket_purchase.png',
+      };
+
+      $('previewButtons').innerHTML = state.draft.ticketTypes
+        .map((t) => {
+          let emojiHtml = '';
+          if (t.emoji) {
+            const customMatch = t.emoji.match(/^<a?:[a-zA-Z0-9_]+:(\d+)>$/);
+            if (customMatch) {
+              emojiHtml = `<img src="https://cdn.discordapp.com/emojis/${customMatch[1]}.png?size=48" alt="" />`;
+            } else {
+              emojiHtml = `<span>${escapeHtml(t.emoji)}</span>`;
+            }
+          } else if (t.emojiKey && defaultIconMap[t.emojiKey]) {
+            emojiHtml = `<img src="${defaultIconMap[t.emojiKey]}" alt="" />`;
+          }
+          return `<div class="d-btn ${escapeHtml(t.style || 'Secondary')}">${emojiHtml}<span>${escapeHtml(t.label)}</span></div>`;
+        })
+        .join('');
+    }
+
+    function renderTicketTypesEditor() {
+      const container = $('ticketTypesEditor');
+      const types = state.draft.ticketTypes;
+      $('btnCountLabel').textContent = String(types.length);
+      $('addTicketTypeBtn').disabled = types.length >= 10;
+
+      const catOpts = (val) => {
+        const items = ['<option value="">ใช้ Category เริ่มต้น</option>'];
+        for (const c of state.resources.categories) {
+          items.push(`<option value="${escapeHtml(c.id)}" ${c.id === val ? 'selected' : ''}>${escapeHtml(c.name)}</option>`);
+        }
+        return items.join('');
+      };
+
+      container.innerHTML = types
+        .map(
+          (t, i) => `
+          <div class="btn-item-card" data-idx="${i}">
+            <div class="btn-item-top">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <strong>ปุ่มที่ ${i + 1}</strong>
+                <span class="btn-item-badge">key: ${escapeHtml(t.key)}</span>
+              </div>
+              ${
+                types.length > 1
+                  ? `<button type="button" class="btn btn-danger btn-sm" onclick="removeTicketType(${i})">ลบปุ่ม</button>`
+                  : ''
+              }
+            </div>
+
+            <div class="row-3">
+              <div class="field">
+                <label>ข้อความบนปุ่ม</label>
+                <input type="text" value="${escapeHtml(t.label)}" oninput="updateTypeField(${i}, 'label', this.value)" />
+              </div>
+              <div class="field">
+                <label>อิโมจิ (เว้นว่าง = ใช้อิโมจิเมทัลลิก)</label>
+                <input type="text" placeholder="เช่น 🎫 หรือ <:name:id>" value="${escapeHtml(t.emoji)}" oninput="updateTypeField(${i}, 'emoji', this.value)" />
+              </div>
+              <div class="field">
+                <label>สีปุ่ม</label>
+                <select onchange="updateTypeField(${i}, 'style', this.value)">
+                  <option value="Secondary" ${t.style === 'Secondary' ? 'selected' : ''}>เทาเข้ม (Secondary)</option>
+                  <option value="Primary" ${t.style === 'Primary' ? 'selected' : ''}>น้ำเงิน (Primary)</option>
+                  <option value="Success" ${t.style === 'Success' ? 'selected' : ''}>เขียว (Success)</option>
+                  <option value="Danger" ${t.style === 'Danger' ? 'selected' : ''}>แดง (Danger)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label>คำขึ้นต้นชื่อห้อง (ภาษาอังกฤษ)</label>
+                <input type="text" value="${escapeHtml(t.channelPrefix)}" oninput="updateTypeField(${i}, 'channelPrefix', this.value)" />
+              </div>
+              <div class="field">
+                <label>Category แยกเฉพาะปุ่มนี้</label>
+                <select onchange="updateTypeField(${i}, 'categoryId', this.value)">
+                  ${catOpts(t.categoryId)}
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>หัวข้อในห้อง Ticket</label>
+              <input type="text" value="${escapeHtml(t.title)}" oninput="updateTypeField(${i}, 'title', this.value)" />
+            </div>
+
+            <div class="field" style="margin-bottom:0;">
+              <label>ข้อความต้อนรับในห้อง Ticket</label>
+              <textarea oninput="updateTypeField(${i}, 'description', this.value)">${escapeHtml(t.description)}</textarea>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    function renderSettingsForm() {
+      const s = state.draft;
+      $('bannerUrlInput').value = s.bannerUrl || '';
+      $('maxTicketsInput').value = s.maxTicketsPerType || 1;
+      $('sendDmLogSwitch').checked = Boolean(s.sendDmLog);
+      $('closeLabelInput').value = s.controls?.closeLabel || 'ปิด Ticket';
+      $('reopenLabelInput').value = s.controls?.reopenLabel || 'เปิดใหม่';
+      $('deleteLabelInput').value = s.controls?.deleteLabel || 'ลบห้อง';
+      $('accentColorInput').value = s.accentColor || '#d4d4d8';
+      $('accentColorPicker').value = /^#[0-9a-fA-F]{6}$/.test(s.accentColor || '') ? s.accentColor : '#d4d4d8';
+
+      buildSelectOptions($('defaultCategorySelect'), state.resources.categories, s.defaultCategoryId, '— ไม่กำหนด (สร้างนอกหมวดหมู่) —');
+      buildSelectOptions($('logChannelSelect'), state.resources.textChannels, s.logChannelId, '— ไม่ส่งเข้าห้องแอดมิน (ส่งแค่ DM) —');
+      buildSelectOptions($('backupChannelSelect'), state.resources.textChannels, s.backupChannelId, '— ยังไม่ได้เลือกห้องสำรองข้อมูล —');
+      buildSelectOptions($('sendPanelChannel'), state.resources.textChannels, $('sendPanelChannel').value, '— เลือกห้องที่ต้องการส่ง Panel —');
+
+      // Staff roles chips
+      const rolesEl = $('staffRolesPicker');
+      if (state.resources.roles.length === 0) {
+        rolesEl.innerHTML = '<span class="hint">ไม่พบยศในเซิร์ฟเวอร์นี้</span>';
+      } else {
+        rolesEl.innerHTML = state.resources.roles
+          .map((r) => {
+            const selected = s.staffRoleIds.includes(r.id);
+            return `
+              <div class="role-chip ${selected ? 'selected' : ''}" onclick="toggleStaffRole('${escapeHtml(r.id)}')">
+                <span class="role-dot" style="background:${escapeHtml(r.color)};"></span>
+                <span>@${escapeHtml(r.name)}</span>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      updateBackupEnvTip();
+      renderTicketTypesEditor();
+      renderPreview();
+      renderOverview();
+    }
+
+    function updateBackupEnvTip() {
+      const id = state.draft?.backupChannelId;
+      if (id) {
+        $('backupEnvTip').style.display = 'block';
+        $('backupEnvCode').textContent = `SETTINGS_BACKUP_CHANNEL_ID=${id}`;
+      } else {
+        $('backupEnvTip').style.display = 'none';
+      }
+    }
+
+    window.updateTypeField = (idx, field, val) => {
+      state.draft.ticketTypes[idx][field] = val;
+      markDirty(true);
+    };
+
+    window.removeTicketType = (idx) => {
+      if (state.draft.ticketTypes.length <= 1) return;
+      state.draft.ticketTypes.splice(idx, 1);
+      renderTicketTypesEditor();
+      markDirty(true);
+    };
+
+    window.toggleStaffRole = (roleId) => {
+      const set = new Set(state.draft.staffRoleIds);
+      if (set.has(roleId)) set.delete(roleId);
+      else set.add(roleId);
+      state.draft.staffRoleIds = [...set];
+      renderSettingsForm();
+      markDirty(true);
+    };
+
+    window.closeTicketFromWeb = async (channelId) => {
+      if (!confirm('ต้องการปิดห้อง Ticket นี้และส่งประวัติแชทเข้า DM เจ้าของห้องใช่ไหม?')) return;
+      try {
+        await api(`/api/tickets/${state.guildId}/${channelId}/close`, { method: 'POST' });
+        showToast('ปิดห้อง Ticket เรียบร้อยแล้ว');
+        await loadGuildResources();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
+
+    window.deleteTicketFromWeb = async (channelId, name) => {
+      if (!confirm(`ยืนยันการลบห้อง #${name} ถาวร? (ไม่สามารถกู้คืนได้)`)) return;
+      try {
+        await api(`/api/tickets/${state.guildId}/${channelId}`, { method: 'DELETE' });
+        showToast(`ลบห้อง #${name} เรียบร้อยแล้ว`);
+        await loadGuildResources();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    };
+
+    async function loadGuildResources() {
+      if (!state.guildId) return;
+      try {
+        const res = await api(`/api/guild/${state.guildId}/resources`);
+        state.resources = res;
+        renderSettingsForm();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function loadDashboard() {
+      const overview = await api('/api/overview');
+      state.overview = overview;
+      state.savedSettings = structuredClone(overview.settings);
+      state.draft = structuredClone(overview.settings);
+
+      const guildSelect = $('guildSelect');
+      guildSelect.innerHTML = overview.guilds
+        .map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`)
+        .join('');
+
+      if (!state.guildId || !overview.guilds.some((g) => g.id === state.guildId)) {
+        state.guildId = overview.guilds[0]?.id || null;
+      }
+      if (state.guildId) {
+        guildSelect.value = state.guildId;
+        await loadGuildResources();
+      } else {
+        renderSettingsForm();
+      }
+      markDirty(false);
+    }
+
+    // Event wiring
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api('/api/login', {
+          method: 'POST',
+          body: JSON.stringify({ password: $('passwordInput').value }),
+        });
+        $('passwordInput').value = '';
+        showApp();
+        await loadDashboard();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    $('logoutBtn').addEventListener('click', async () => {
+      await api('/api/logout', { method: 'POST' }).catch(() => {});
+      showLogin();
+    });
+
+    $('refreshBtn').addEventListener('click', async () => {
+      await loadDashboard();
+      showToast('รีเฟรชข้อมูลล่าสุดแล้ว');
+    });
+
+    $('reloadTicketsBtn').addEventListener('click', async () => {
+      await loadGuildResources();
+      showToast('อัปเดตรายการห้อง Ticket แล้ว');
+    });
+
+    $('guildSelect').addEventListener('change', async (e) => {
+      state.guildId = e.target.value;
+      await loadGuildResources();
+    });
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-section').forEach((s) => s.classList.remove('active'));
+        btn.classList.add('active');
+        $(`tab-${btn.dataset.tab}`).classList.add('active');
+      });
+    });
+
+    $('bannerUrlInput').addEventListener('input', (e) => {
+      state.draft.bannerUrl = e.target.value.trim();
+      markDirty(true);
+    });
+
+    $('defaultCategorySelect').addEventListener('change', (e) => {
+      state.draft.defaultCategoryId = e.target.value;
+      markDirty(true);
+    });
+
+    $('logChannelSelect').addEventListener('change', (e) => {
+      state.draft.logChannelId = e.target.value;
+      markDirty(true);
+    });
+
+    $('backupChannelSelect').addEventListener('change', (e) => {
+      state.draft.backupChannelId = e.target.value;
+      updateBackupEnvTip();
+      markDirty(true);
+    });
+
+    $('maxTicketsInput').addEventListener('input', (e) => {
+      state.draft.maxTicketsPerType = Number.parseInt(e.target.value, 10) || 1;
+      markDirty(true);
+    });
+
+    $('sendDmLogSwitch').addEventListener('change', (e) => {
+      state.draft.sendDmLog = e.target.checked;
+      markDirty(true);
+    });
+
+    $('closeLabelInput').addEventListener('input', (e) => {
+      state.draft.controls.closeLabel = e.target.value;
+      markDirty(true);
+    });
+    $('reopenLabelInput').addEventListener('input', (e) => {
+      state.draft.controls.reopenLabel = e.target.value;
+      markDirty(true);
+    });
+    $('deleteLabelInput').addEventListener('input', (e) => {
+      state.draft.controls.deleteLabel = e.target.value;
+      markDirty(true);
+    });
+
+    $('accentColorPicker').addEventListener('input', (e) => {
+      state.draft.accentColor = e.target.value;
+      $('accentColorInput').value = e.target.value;
+      markDirty(true);
+    });
+    $('accentColorInput').addEventListener('input', (e) => {
+      state.draft.accentColor = e.target.value;
+      if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) {
+        $('accentColorPicker').value = e.target.value;
+      }
+      markDirty(true);
+    });
+
+    $('addTicketTypeBtn').addEventListener('click', () => {
+      if (state.draft.ticketTypes.length >= 10) return;
+      const n = state.draft.ticketTypes.length + 1;
+      state.draft.ticketTypes.push({
+        key: `custom_${Date.now().toString(36).slice(-4)}`,
+        label: `หมวดหมู่ใหม่ ${n}`,
+        emoji: '',
+        emojiKey: '',
+        style: 'Secondary',
+        channelPrefix: `ticket-${n}`,
+        categoryId: '',
+        title: `หมวดหมู่ใหม่ ${n}`,
+        description: 'ขอบคุณที่ติดต่อเราครับ กรุณาพิมพ์รายละเอียดทิ้งไว้ได้เลย ทีมงานจะรีบเข้ามาดูแลให้ครับ',
+      });
+      renderTicketTypesEditor();
+      markDirty(true);
+    });
+
+    $('resetUnsavedBtn').addEventListener('click', () => {
+      state.draft = structuredClone(state.savedSettings);
+      renderSettingsForm();
+      markDirty(false);
+    });
+
+    $('saveAllBtn').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/settings', {
+          method: 'PUT',
+          body: JSON.stringify(state.draft),
+        });
+        state.savedSettings = structuredClone(res.settings);
+        state.draft = structuredClone(res.settings);
+        renderSettingsForm();
+        markDirty(false);
+        const extra = res.backupResult?.backedUp ? ' + สำรองลง Discord แล้ว' : '';
+        showToast(`บันทึกการตั้งค่าเรียบร้อยแล้ว${extra}`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    $('sendPanelBtn').addEventListener('click', async () => {
+      const channelId = $('sendPanelChannel').value;
+      if (!channelId) {
+        return showToast('กรุณาเลือกห้องข้อความก่อนส่ง Panel', 'error');
+      }
+      try {
+        if (state.dirty) {
+          const saved = await api('/api/settings', {
+            method: 'PUT',
+            body: JSON.stringify(state.draft),
+          });
+          state.savedSettings = structuredClone(saved.settings);
+          state.draft = structuredClone(saved.settings);
+          markDirty(false);
+        }
+        const res = await api('/api/panel/send', {
+          method: 'POST',
+          body: JSON.stringify({ guildId: state.guildId, channelId }),
+        });
+        showToast(`ส่ง Ticket Panel ไปที่ #${res.channelName} เรียบร้อยแล้ว!`);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    $('copyBackupEnvBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($('backupEnvCode').textContent);
+        showToast('คัดลอกค่า Environment Variable แล้ว');
+      } catch {
+        showToast('คัดลอกไม่สำเร็จ กรุณาก๊อปด้วยตัวเอง', 'error');
+      }
+    });
+
+    $('exportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state.draft, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'winsky-ticket-settings.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    $('importInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        state.draft = { ...state.draft, ...parsed };
+        renderSettingsForm();
+        markDirty(true);
+        showToast('นำเข้าไฟล์ตั้งค่าแล้ว — กดปุ่ม "บันทึกการตั้งค่า" เพื่อใช้งานจริง');
+      } catch {
+        showToast('ไฟล์ JSON ไม่ถูกต้อง', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    // Boot
+    (async () => {
+      try {
+        const me = await api('/api/me');
+        if (me.authenticated) {
+          showApp();
+          await loadDashboard();
+        } else {
+          showLogin();
+        }
+      } catch {
+        showLogin();
+      }
+    })();
+  </script>
+</body>
+</html>
