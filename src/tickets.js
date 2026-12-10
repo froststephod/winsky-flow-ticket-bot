@@ -86,10 +86,10 @@ async function closeTicketChannel({ client, guild, channel, closedByTag, closedB
   const ticketTypeLabel = ticketType?.label || meta.typeKey;
   const originalChannelName = channel.name;
 
-  // 1. ดึงข้อความและจัดรูปแบบให้อ่านใน DM ได้ทันที
+  // 1. ดึงข้อความและรูปภาพ จัดรูปแบบให้อ่านใน DM ได้ทันที
   const messages = await fetchTicketMessages(channel, 500);
   const ownerUser = await client.users.fetch(meta.ownerId).catch(() => null);
-  const transcript = buildReadableTranscript({
+  const transcript = await buildReadableTranscript({
     channel,
     guild,
     ownerTag: ownerUser?.tag || ownerUser?.username || meta.ownerId,
@@ -108,6 +108,8 @@ async function closeTicketChannel({ client, guild, channel, closedByTag, closedB
     closedByTag,
     messageCount: transcript.messageCount,
     inlineText: transcript.inlineText,
+    mediaItems: transcript.mediaItems,
+    extraImageCount: transcript.extraImageCount,
     truncated: transcript.truncated,
     txtFilename: transcript.txtFilename,
     txtBuffer: transcript.txtBuffer,

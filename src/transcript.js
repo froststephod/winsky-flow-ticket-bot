@@ -15,6 +15,15 @@ function formatDateTime(date) {
   }).format(date);
 }
 
+function isImageAttachment(att) {
+  const name = (att.name || '').toLowerCase();
+  const type = (att.contentType || '').toLowerCase();
+  return (
+    type.startsWith('image/') ||
+    /\.(png|jpe?g|webp|gif|bmp)$/.test(name)
+  );
+}
+
 function formatAttachmentLabel(att) {
   const name = (att.name || '').toLowerCase();
   const type = (att.contentType || '').toLowerCase();
@@ -24,11 +33,21 @@ function formatAttachmentLabel(att) {
   if (type.startsWith('video/') || /\.(mp4|mov|webm|mkv)$/.test(name)) return 'ดูวิดีโอ';
   if (type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a)$/.test(name)) return 'ฟังไฟล์เสียง';
 
-  // ถ้าชื่อไฟล์สั้นและอ่านง่ายให้แสดงชื่อไฟล์ ถ้าเป็นรหัสยาวๆ ให้ย่อเป็นคำสั้น
   if (att.name && att.name.length <= 24 && !/^[a-f0-9_-]{16,}\./i.test(att.name)) {
     return att.name;
   }
   return 'เปิดไฟล์แนบ';
+}
+
+function getSafeImageExt(att) {
+  const name = (att.name || '').toLowerCase();
+  const match = name.match(/\.(png|jpe?g|webp|gif)$/);
+  if (match) return match[1] === 'jpeg' ? 'jpg' : match[1];
+  const type = (att.contentType || '').toLowerCase();
+  if (type.includes('gif')) return 'gif';
+  if (type.includes('webp')) return 'webp';
+  if (type.includes('jpeg') || type.includes('jpg')) return 'jpg';
+  return 'png';
 }
 
 function quoteLines(text) {
@@ -63,10 +82,65 @@ async function fetchTicketMessages(channel, maxMessages = 500) {
 }
 
 /**
- * สร้างประวัติแชทแบบโปร่ง สบายตา จัดกลุ่มคนพิมพ์เดียวกัน และย่อชื่อไฟล์ยาวๆ
- * พร้อมไฟล์ .txt สำรองเฉพาะกรณีแชทยาวเกินความยาวของข้อความ Discord
+ * ดาวน์โหลดรูปภาพที่ส่งในห้อง Ticket มาเก็บเป็น Buffer เพื่อแนบซ้ำลง DM / Log
+ * (ทำให้รูปขึ้นแสดงในการ์ดทันที และไม่หายแม้ลบห้อง Ticket ทิ้งแล้ว)
  */
-function buildReadableTranscript({
+async function collectInlineImages(rawImageRefs) {
+  const MAX_IMAGES = 9; // เผื่อ 1 ช่องให้ไฟล์ .txt กรณีแชทยาว
+  const MAX_SINGLE_BYTES = 4 * 1024 * 1024; // 4 MB ต่อรูป
+  const MAX_TOTAL_BYTES = 7 * 1024 * 1024; // รวมไม่เกิน 7 MB (ปลอดภัยภายใต้ลิมิต 8-10 MB ของ Discord)
+
+  const selected = rawImageRefs.slice(0, MAX_IMAGES);
+  const mediaItems = [];
+  let totalBytes = 0;
+
+  for (let i = 0; i < selected.length; i += 1) {
+    const ref = selected[i];
+    const filename = `ticket_img_${i + 1}.${ref.ext}`;
+    const caption = `รูปจาก ${ref.displayName} · ${ref.time}`;
+
+    let buffer = null;
+    if (!ref.size || ref.size <= MAX_SINGLE_BYTES) {
+      try {
+        const res = await fetch(ref.url);
+        if (res.ok) {
+          const arrBuf = await res.arrayBuffer();
+          const buf = Buffer.from(arrBuf);
+          if (buf.length <= MAX_SINGLE_BYTES && totalBytes + buf.length <= MAX_TOTAL_BYTES) {
+            buffer = buf;
+            totalBytes += buf.length;
+          }
+        }
+      } catch {
+        // หากดาวน์โหลดไม่สำเร็จ ใช้ลิงก์ URL เดิมแทน
+      }
+    }
+
+    if (buffer) {
+      mediaItems.push({
+        url: `attachment://${filename}`,
+        filename,
+        buffer,
+        description: caption,
+      });
+    } else {
+      mediaItems.push({
+        url: ref.url,
+        filename: null,
+        buffer: null,
+        description: caption,
+      });
+    }
+  }
+
+  return mediaItems;
+}
+
+/**
+ * สร้างประวัติแชทแบบโปร่ง สบายตา จัดกลุ่มคนพิมพ์เดียวกัน
+ * พร้อมดึงรูปภาพที่ส่งในห้องมาแสดงในการ์ด DM / ห้อง Log ทันที
+ */
+async function buildReadableTranscript({
   channel,
   guild,
   ownerTag,
@@ -76,15 +150,14 @@ function buildReadableTranscript({
   messages,
   botUserId,
 }) {
-  // กรองข้อความระบบของบอทเองออก เหลือเฉพาะบทสนทนาจริง
   const chatMessages = messages.filter((msg) => {
     if (botUserId && msg.author?.id === botUserId) return false;
     return true;
   });
 
-  // จัดกลุ่มข้อความที่ส่งติดกันจากคนเดียวกันภายใน 5 นาที
   const groups = [];
   const plainLines = [];
+  const rawImageRefs = [];
 
   for (const msg of chatMessages) {
     const time = formatTimeOnly(msg.createdAt);
@@ -95,17 +168,34 @@ function buildReadableTranscript({
 
     const attachmentParts = [];
     const plainAttParts = [];
+    let imageCountInMsg = 0;
+
     if (msg.attachments?.size > 0) {
       for (const att of msg.attachments.values()) {
         const label = formatAttachmentLabel(att);
-        attachmentParts.push(`[${label}](${att.url})`);
         plainAttParts.push(`[${label}] ${att.url}`);
+
+        if (isImageAttachment(att)) {
+          imageCountInMsg += 1;
+          rawImageRefs.push({
+            url: att.url,
+            ext: getSafeImageExt(att),
+            size: att.size || 0,
+            displayName,
+            time,
+          });
+        } else {
+          attachmentParts.push(`[${label}](${att.url})`);
+        }
       }
     }
 
     const parts = [];
     if (content) parts.push(content);
     if (attachmentParts.length > 0) parts.push(attachmentParts.join(' · '));
+    if (imageCountInMsg > 0 && parts.length === 0) {
+      parts.push(imageCountInMsg > 1 ? `*(แนบรูปภาพ ${imageCountInMsg} รูปด้านล่าง)*` : '*(แนบรูปภาพด้านล่าง)*');
+    }
 
     const entryText =
       parts.join('\n') || '*(ไม่มีข้อความ — กรุณาเปิดสิทธิ์เนื้อหาข้อความ)*';
@@ -133,7 +223,6 @@ function buildReadableTranscript({
     plainLines.push(`[${fullTime}] ${displayName}: ${plainBody}`);
   }
 
-  // แปลงแต่ละกลุ่มให้ดูสะอาด สบายตา
   const formattedBlocks = groups.map((g) => {
     const body = g.entries.map((entry) => quoteLines(entry)).join('\n');
     return `**${g.displayName}**  ·  ${g.time}\n${body}`;
@@ -163,6 +252,8 @@ function buildReadableTranscript({
     }
   }
 
+  const mediaItems = await collectInlineImages(rawImageRefs);
+
   const safeName = channel.name.replace(/[^a-z0-9-_]/gi, '-');
   const txtHeader = [
     `Ticket Transcript — #${channel.name}`,
@@ -183,6 +274,8 @@ function buildReadableTranscript({
 
   return {
     inlineText,
+    mediaItems,
+    extraImageCount: Math.max(0, rawImageRefs.length - mediaItems.length),
     truncated,
     txtBuffer,
     txtFilename: `transcript-${safeName}.txt`,

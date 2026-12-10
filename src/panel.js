@@ -302,6 +302,8 @@ function buildTicketDmLogPayload({
   closedByTag,
   messageCount,
   inlineText,
+  mediaItems = [],
+  extraImageCount = 0,
   truncated,
   txtFilename,
   txtBuffer,
@@ -329,7 +331,31 @@ function buildTicketDmLogPayload({
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(inlineText)
-    )
+    );
+
+  const files = [];
+
+  // แสดงรูปภาพ/สลิป/GIF ที่ส่งในห้อง Ticket ขึ้นมาในการ์ดทันที
+  if (Array.isArray(mediaItems) && mediaItems.length > 0) {
+    const gallery = new MediaGalleryBuilder();
+    for (const item of mediaItems.slice(0, 10)) {
+      const galleryItem = new MediaGalleryItemBuilder().setURL(item.url);
+      if (item.description) {
+        galleryItem.setDescription(item.description.slice(0, 100));
+      }
+      gallery.addItems(galleryItem);
+
+      if (item.buffer && item.filename) {
+        files.push(new AttachmentBuilder(item.buffer, { name: item.filename }));
+      }
+    }
+    container.addMediaGalleryComponents(gallery);
+  }
+
+  const footerExtra =
+    extraImageCount > 0 ? `  •  (+อีก ${extraImageCount} รูป)` : '';
+
+  container
     .addSeparatorComponents(
       new SeparatorBuilder()
         .setDivider(true)
@@ -337,11 +363,10 @@ function buildTicketDmLogPayload({
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        `-# ปิดโดย ${closedByTag}  •  ${closedAt}  •  ${messageCount} ข้อความ`
+        `-# ปิดโดย ${closedByTag}  •  ${closedAt}  •  ${messageCount} ข้อความ${footerExtra}`
       )
     );
 
-  const files = [];
   if (truncated && txtBuffer && txtFilename) {
     container.addFileComponents(
       new FileBuilder().setURL(`attachment://${txtFilename}`)
