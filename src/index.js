@@ -26,6 +26,10 @@ if (!config.token) {
   process.exit(1);
 }
 
+let client;
+let botState = 'starting';
+let lastError = null;
+
 // Health-check web server สำหรับ Render (Web Service)
 if (config.enableWebServer) {
   const app = express();
@@ -33,6 +37,8 @@ if (config.enableWebServer) {
     res.status(200).json({
       status: 'ok',
       bot: client?.user?.tag || 'starting',
+      state: botState,
+      lastError,
     });
   });
 
@@ -49,11 +55,33 @@ function createBotClient(withMessageContent) {
 
   const bot = new Client({ intents });
 
+  bot.rest.on('rateLimited', (info) => {
+    const msg = `REST rateLimited: route=${info.route} retryAfter=${info.retryAfter}ms global=${info.global}`;
+    console.warn('[Discord REST]', msg);
+    lastError = msg;
+  });
+
+  bot.on('error', (err) => {
+    console.error('[Discord Client Error]', err.message || err);
+    lastError = String(err.message || err);
+  });
+
+  bot.on('shardError', (err) => {
+    console.error('[Discord Shard Error]', err.message || err);
+    lastError = String(err.message || err);
+  });
+
+  bot.on('shardDisconnect', (event) => {
+    console.warn('[Discord Shard Disconnect]', event?.code, event?.reason || '');
+  });
+
   bot.once(Events.ClientReady, async (readyClient) => {
+    botState = 'online';
+    lastError = null;
     console.log(`[Bot] ออนไลน์แล้วในชื่อ ${readyClient.user.tag}`);
     if (!withMessageContent) {
       console.warn(
-        '[Warning] ยังไม่ได้เปิด Message Content Intent ใน Discord Developer Portal -> ไฟล์ Transcript จะไม่เห็นข้อความที่ลูกค้าพิมพ์ (ไปเปิดที่ Bot -> Privileged Gateway Intents -> Message Content Intent แล้วรีสตาร์ทบอท)'
+        '[Warning] ยังไม่ได้เปิด Message Content Intent ใน Discord Developer Portal -> ไฟล์ Log แชทจะไม่เห็นข้อความที่ลูกค้าพิมพ์ (ไปเปิดที่ Bot -> สิทธิ์ในการเข้าถึงเนื้อหาข้อความ แล้วรีสตาร์ทบอท)'
       );
     }
 
@@ -82,8 +110,6 @@ function createBotClient(withMessageContent) {
   bot.on(Events.InteractionCreate, handleInteraction);
   return bot;
 }
-
-let client;
 
 async function handleInteraction(interaction) {
   try {
@@ -183,15 +209,22 @@ async function handleInteraction(interaction) {
 }
 
 async function startBot() {
+  botState = 'connecting_with_message_content';
+  console.log('[Bot] กำลังเชื่อมต่อ Discord Gateway (Node ' + process.version + ')...');
   client = createBotClient(true);
   try {
     await client.login(config.token);
   } catch (err) {
-    if (String(err?.message || '').includes('disallowed intents')) {
-      client.destroy();
+    const errMsg = String(err?.message || err);
+    console.warn('[Bot Login Attempt 1]', errMsg);
+    lastError = errMsg;
+    if (errMsg.includes('disallowed intents')) {
+      botState = 'connecting_fallback_intents';
+      await client.destroy().catch(() => {});
       client = createBotClient(false);
       await client.login(config.token);
     } else {
+      botState = 'login_failed';
       throw err;
     }
   }
@@ -199,5 +232,6 @@ async function startBot() {
 
 startBot().catch((err) => {
   console.error('[Bot Login Error]', err);
-  process.exit(1);
+  lastError = String(err?.message || err);
+  botState = 'error';
 });
