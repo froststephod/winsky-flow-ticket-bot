@@ -325,6 +325,26 @@
       max-height: 190px;
       object-fit: cover;
     }
+    .preview-card-wrap.card-on {
+      background: #232428;
+      border: 1px solid #313338;
+      border-left: 4px solid #d4d4d8;
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .preview-panel-text {
+      color: #dbdee1;
+      font-size: 13.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .preview-panel-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
     .preview-sep {
       height: 1px;
       background: rgba(255, 255, 255, 0.1);
@@ -650,12 +670,40 @@
               <div class="card">
                 <div class="card-header">
                   <div>
-                    <h2>รูปแบนเนอร์ Ticket Panel</h2>
-                    <p class="hint">เว้นว่างไว้เพื่อใช้รูปแบนเนอร์ <strong>WINSKY FLOW</strong> เริ่มต้น</p>
+                    <h2>ข้อความ & รูปแบนเนอร์บนหน้า Panel</h2>
+                    <p class="hint">เขียนกฎการเปิด Ticket เวลาเปิด-ปิดร้าน หรือเว้นว่างไว้เพื่อแสดงเฉพาะแบนเนอร์</p>
                   </div>
                 </div>
+
+                <div class="field">
+                  <label for="panelTitleInput">หัวข้อบนหน้า Panel (ไม่ใส่ก็ได้)</label>
+                  <input id="panelTitleInput" type="text" placeholder="เช่น 🎫 WINSKY FLOW Ticket Service" />
+                </div>
+
+                <div class="field">
+                  <label for="panelDescriptionInput">ข้อความรายละเอียดบนหน้า Panel (รองรับขึ้นบรรทัดใหม่ / **ตัวหนา** / อิโมจิ)</label>
+                  <textarea id="panelDescriptionInput" style="min-height:115px;" placeholder="เช่น&#10;กรณีสอบถาม / สั่งซื้อสินค้า&#10;➜ กรุณาแจ้งรายละเอียดให้ครบถ้วน&#10;&#10;⏰ เวลาเปิด-ปิดร้าน&#10;12.00 - 02.00 น. (เปิดทุกวัน)"></textarea>
+                </div>
+
+                <div class="row-2">
+                  <div class="field">
+                    <label for="panelBannerPosition">ตำแหน่งรูปแบนเนอร์</label>
+                    <select id="panelBannerPosition">
+                      <option value="top">แบนเนอร์อยู่ด้านบนข้อความ</option>
+                      <option value="bottom">ข้อความอยู่ด้านบน แบนเนอร์อยู่ด้านล่าง</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="panelUseCardSelect">รูปแบบกล่อง Panel</label>
+                    <select id="panelUseCardSelect">
+                      <option value="false">แบบเรียบหรูไม่มีกรอบ</option>
+                      <option value="true">แบบกล่องการ์ดมีกรอบ + แถบสี</option>
+                    </select>
+                  </div>
+                </div>
+
                 <div class="field" style="margin-bottom:0;">
-                  <label for="bannerUrlInput">ลิงก์รูปแบนเนอร์ (URL)</label>
+                  <label for="bannerUrlInput">ลิงก์รูปแบนเนอร์ (URL) — เว้นว่าง = ใช้รูป WINSKY FLOW</label>
                   <input id="bannerUrlInput" type="url" placeholder="https://... (เว้นว่าง = ใช้รูป WINSKY FLOW)" />
                 </div>
               </div>
@@ -685,9 +733,12 @@
                       <span class="discord-bot-tag">APP</span>
                     </div>
                   </div>
-                  <img id="previewBanner" class="preview-banner" src="/assets/ticket-banner.png" alt="Banner" />
-                  <div class="preview-sep"></div>
-                  <div id="previewButtons" class="preview-btn-row"></div>
+                  <div id="previewCardWrap" class="preview-card-wrap">
+                    <div id="previewTopSlot"></div>
+                    <div id="previewBottomSlot"></div>
+                    <div class="preview-sep"></div>
+                    <div id="previewButtons" class="preview-btn-row"></div>
+                  </div>
                 </div>
               </div>
 
@@ -1104,14 +1155,39 @@
 
     function renderPreview() {
       if (!state.draft) return;
-      $('previewBanner').src = state.draft.bannerUrl || '/assets/ticket-banner.png';
+      const s = state.draft;
+      const wrap = $('previewCardWrap');
+      wrap.className = `preview-card-wrap ${s.panelUseCard ? 'card-on' : ''}`;
+      wrap.style.borderLeftColor = s.panelUseCard ? (s.accentColor || '#d4d4d8') : '';
+
+      const bannerSrc = s.bannerUrl || '/assets/ticket-banner.png';
+      const bannerHtml = `<img class="preview-banner" src="${escapeHtml(bannerSrc)}" alt="Banner" />`;
+
+      const title = (s.panelTitle || '').trim();
+      const desc = (s.panelDescription || '').trim();
+      let textHtml = '';
+      if (title || desc) {
+        const formattedDesc = escapeHtml(desc).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        textHtml = `<div style="margin:${s.panelBannerPosition === 'bottom' ? '0 0 12px' : '12px 0 0'};">
+          ${title ? `<div class="preview-panel-title">${escapeHtml(title)}</div>` : ''}
+          ${desc ? `<div class="preview-panel-text">${formattedDesc}</div>` : ''}
+        </div>`;
+      }
+
+      if (s.panelBannerPosition === 'bottom') {
+        $('previewTopSlot').innerHTML = textHtml;
+        $('previewBottomSlot').innerHTML = bannerHtml;
+      } else {
+        $('previewTopSlot').innerHTML = bannerHtml;
+        $('previewBottomSlot').innerHTML = textHtml;
+      }
 
       const defaultIconMap = {
         question: '/assets/emojis/ticket_question.png',
         purchase: '/assets/emojis/ticket_purchase.png',
       };
 
-      $('previewButtons').innerHTML = state.draft.ticketTypes
+      $('previewButtons').innerHTML = s.ticketTypes
         .map((t) => {
           let emojiHtml = '';
           if (t.emoji) {
@@ -1210,6 +1286,10 @@
     function renderSettingsForm() {
       const s = state.draft;
       $('bannerUrlInput').value = s.bannerUrl || '';
+      $('panelTitleInput').value = s.panelTitle || '';
+      $('panelDescriptionInput').value = s.panelDescription || '';
+      $('panelBannerPosition').value = s.panelBannerPosition || 'top';
+      $('panelUseCardSelect').value = String(Boolean(s.panelUseCard));
       $('maxTicketsInput').value = s.maxTicketsPerType || 1;
       $('sendDmLogSwitch').checked = Boolean(s.sendDmLog);
       $('closeLabelInput').value = s.controls?.closeLabel || 'ปิด Ticket';
@@ -1469,6 +1549,26 @@
 
     $('bannerUrlInput').addEventListener('input', (e) => {
       state.draft.bannerUrl = e.target.value.trim();
+      markDirty(true);
+    });
+
+    $('panelTitleInput').addEventListener('input', (e) => {
+      state.draft.panelTitle = e.target.value;
+      markDirty(true);
+    });
+
+    $('panelDescriptionInput').addEventListener('input', (e) => {
+      state.draft.panelDescription = e.target.value;
+      markDirty(true);
+    });
+
+    $('panelBannerPosition').addEventListener('change', (e) => {
+      state.draft.panelBannerPosition = e.target.value;
+      markDirty(true);
+    });
+
+    $('panelUseCardSelect').addEventListener('change', (e) => {
+      state.draft.panelUseCard = e.target.value === 'true';
       markDirty(true);
     });
 
