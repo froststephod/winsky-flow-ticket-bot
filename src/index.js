@@ -8,6 +8,8 @@ const {
   TextDisplayBuilder,
 } = require('discord.js');
 const config = require('./config');
+const store = require('./store');
+const { attachDashboard } = require('./dashboard');
 const { registerSlashCommands, registerSlashCommandsForGuild } = require('./commands');
 const { syncApplicationEmojis } = require('./emojis');
 const { buildTicketPanelPayload } = require('./panel');
@@ -31,22 +33,17 @@ let botState = 'starting';
 let lastError = null;
 let gatewayCheck = null;
 
-// Health-check web server สำหรับ Render (Web Service)
+// Web Dashboard + Health-check web server สำหรับ Render (Web Service)
 if (config.enableWebServer) {
   const app = express();
-  app.get('/', (_req, res) => {
-    res.status(200).json({
-      status: 'ok',
-      bot: client?.user?.tag || 'starting',
-      state: botState,
-      gatewayCheck,
-      guilds: client?.guilds?.cache?.map((g) => ({ id: g.id, name: g.name })) || [],
-      lastError,
-    });
-  });
+  attachDashboard(
+    app,
+    () => client,
+    () => ({ botState, lastError, gatewayCheck })
+  );
 
   app.listen(config.port, () => {
-    console.log(`[Web] Health check server listening on port ${config.port}`);
+    console.log(`[Web] Dashboard & Health check listening on port ${config.port}`);
   });
 }
 
@@ -88,6 +85,7 @@ function createBotClient(withMessageContent) {
       );
     }
 
+    await store.loadSettingsFromDiscord(readyClient);
     await syncApplicationEmojis(readyClient);
 
     const appId = config.clientId || readyClient.application.id;

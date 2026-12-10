@@ -14,15 +14,37 @@ const {
   TextDisplayBuilder,
 } = require('discord.js');
 const config = require('./config');
+const store = require('./store');
 const { getEmoji } = require('./emojis');
 
+const STYLE_MAP = {
+  Secondary: ButtonStyle.Secondary,
+  Primary: ButtonStyle.Primary,
+  Success: ButtonStyle.Success,
+  Danger: ButtonStyle.Danger,
+};
+
+function parseAccentColor(hex, fallback = 0xd4d4d8) {
+  const clean = String(hex || '').replace(/^#/, '');
+  if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+    return Number.parseInt(clean, 16);
+  }
+  return fallback;
+}
+
+function resolveTypeEmoji(type) {
+  if (type.emoji && type.emoji.trim()) return type.emoji.trim();
+  if (type.emojiKey) return getEmoji(type.emojiKey);
+  return '';
+}
+
 /**
- * สร้างข้อความ Ticket Panel แบบ Discord Components V2
- * เลย์เอาต์เหมือนในรูป: แบนเนอร์เต็มกรอบ + เส้นคั่น + ปุ่ม Secondary 3 ปุ่ม
+ * สร้างข้อความ Ticket Panel แบบ Discord Components V2 จากค่าตั้งค่าล่าสุด
  */
-function buildTicketPanelPayload() {
+function buildTicketPanelPayload(settingsOverride = null) {
+  const settings = settingsOverride || store.getSettings();
   const files = [];
-  let mediaUrl = config.bannerUrl;
+  let mediaUrl = settings.bannerUrl;
 
   if (!mediaUrl && fs.existsSync(config.defaultBannerPath)) {
     files.push(new AttachmentBuilder(config.defaultBannerPath, { name: 'ticket-banner.png' }));
@@ -44,29 +66,34 @@ function buildTicketPanelPayload() {
     );
   }
 
-  // เส้นคั่นแนวนอนระหว่างแบนเนอร์กับปุ่ม
   components.push(
     new SeparatorBuilder()
       .setDivider(true)
       .setSpacing(SeparatorSpacingSize.Small)
   );
 
-  // ปุ่ม 3 ปุ่มเรียงในแถวเดียวแบบ Secondary (สีเทาเข้มขอบบาง)
-  const buttons = Object.values(config.ticketTypes).map((type) => {
+  // แบ่งปุ่มเป็นแถวละไม่เกิน 5 ปุ่มตามข้อจำกัดของ Discord
+  const allButtons = settings.ticketTypes.map((type) => {
     const btn = new ButtonBuilder()
       .setCustomId(`ticket:open:${type.key}`)
       .setLabel(type.label)
-      .setStyle(ButtonStyle.Secondary);
+      .setStyle(STYLE_MAP[type.style] || ButtonStyle.Secondary);
 
-    const emoji = getEmoji(type.emojiKey);
+    const emoji = resolveTypeEmoji(type);
     if (emoji) {
-      btn.setEmoji(emoji);
+      try {
+        btn.setEmoji(emoji);
+      } catch {
+        // ข้ามหากใส่อิโมจิผิดรูปแบบ
+      }
     }
 
     return btn;
   });
 
-  components.push(new ActionRowBuilder().addComponents(buttons));
+  for (let i = 0; i < allButtons.length; i += 5) {
+    components.push(new ActionRowBuilder().addComponents(allButtons.slice(i, i + 5)));
+  }
 
   return {
     flags: MessageFlags.IsComponentsV2,
@@ -79,28 +106,29 @@ function buildTicketPanelPayload() {
  * สร้างข้อความต้อนรับภายในห้อง Ticket (Components V2 Container)
  */
 function buildTicketWelcomePayload({ user, ticketType, staffRoleIds }) {
+  const settings = store.getSettings();
   const staffMentions = staffRoleIds.length
     ? staffRoleIds.map((id) => `<@&${id}>`).join(' ')
     : 'ทีมงาน';
 
-  const typeEmoji = getEmoji(ticketType.emojiKey);
+  const typeEmoji = resolveTypeEmoji(ticketType);
   const closeEmoji = getEmoji('close');
   const deleteEmoji = getEmoji('delete');
 
   const closeBtn = new ButtonBuilder()
     .setCustomId('ticket:close')
-    .setLabel('ปิด Ticket')
+    .setLabel(settings.controls.closeLabel || 'ปิด Ticket')
     .setStyle(ButtonStyle.Secondary);
   if (closeEmoji) closeBtn.setEmoji(closeEmoji);
 
   const deleteBtn = new ButtonBuilder()
     .setCustomId('ticket:delete:ask')
-    .setLabel('ลบห้อง')
+    .setLabel(settings.controls.deleteLabel || 'ลบห้อง')
     .setStyle(ButtonStyle.Danger);
   if (deleteEmoji) deleteBtn.setEmoji(deleteEmoji);
 
   const container = new ContainerBuilder()
-    .setAccentColor(0xd4d4d8)
+    .setAccentColor(parseAccentColor(settings.accentColor, 0xd4d4d8))
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         `### ${typeEmoji ? `${typeEmoji} ` : ''}${ticketType.title}\n` +
@@ -128,35 +156,39 @@ function buildTicketWelcomePayload({ user, ticketType, staffRoleIds }) {
 }
 
 /**
- * ข้อความเมื่อปิด Ticket (ให้เลือก Reopen หรือ Delete)
+ * ข้อความเมื่อปิด Ticket (ให้เลือก เปิดใหม่ หรือ ลบห้อง)
  */
-function buildTicketClosedPayload({ closedById, ownerId, dmSent }) {
+function buildTicketClosedPayload({ closedByLabel, ownerId, dmSent, dmEnabled }) {
+  const settings = store.getSettings();
   const closeEmoji = getEmoji('close');
   const reopenEmoji = getEmoji('reopen');
   const deleteEmoji = getEmoji('delete');
 
   const reopenBtn = new ButtonBuilder()
     .setCustomId('ticket:reopen')
-    .setLabel('เปิดใหม่')
+    .setLabel(settings.controls.reopenLabel || 'เปิดใหม่')
     .setStyle(ButtonStyle.Secondary);
   if (reopenEmoji) reopenBtn.setEmoji(reopenEmoji);
 
   const deleteBtn = new ButtonBuilder()
     .setCustomId('ticket:delete:confirm')
-    .setLabel('ลบห้อง')
+    .setLabel(settings.controls.deleteLabel || 'ลบห้อง')
     .setStyle(ButtonStyle.Danger);
   if (deleteEmoji) deleteBtn.setEmoji(deleteEmoji);
 
-  const dmLine = dmSent
-    ? `\nส่งประวัติแชทเข้า DM ส่วนตัวของ <@${ownerId}> เรียบร้อยแล้ว`
-    : `\n*(ไม่สามารถส่ง DM ให้ <@${ownerId}> ได้ — ผู้ใช้อาจปิดรับข้อความส่วนตัว)*`;
+  let dmLine = '';
+  if (dmEnabled) {
+    dmLine = dmSent
+      ? `\nส่งประวัติแชทเข้า DM ส่วนตัวของ <@${ownerId}> เรียบร้อยแล้ว`
+      : `\n*(ไม่สามารถส่ง DM ให้ <@${ownerId}> ได้ — ผู้ใช้อาจปิดรับข้อความส่วนตัว)*`;
+  }
 
   const container = new ContainerBuilder()
     .setAccentColor(0x71717a)
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         `### ${closeEmoji ? `${closeEmoji} ` : ''}ปิด Ticket แล้ว\n` +
-          `ห้องนี้ถูกปิดโดย <@${closedById}> ผู้เปิด Ticket จะไม่สามารถมองเห็นหรือส่งข้อความได้แล้ว` +
+          `ห้องนี้ถูกปิดโดย ${closedByLabel} ผู้เปิด Ticket จะไม่สามารถมองเห็นหรือส่งข้อความได้แล้ว` +
           dmLine
       )
     )
@@ -189,6 +221,7 @@ function buildTicketDmLogPayload({
   txtFilename,
   txtBuffer,
 }) {
+  const settings = store.getSettings();
   const closeEmoji = getEmoji('close');
   const closedAt = new Intl.DateTimeFormat('th-TH', {
     dateStyle: 'medium',
@@ -197,7 +230,7 @@ function buildTicketDmLogPayload({
   }).format(new Date());
 
   const container = new ContainerBuilder()
-    .setAccentColor(0xd4d4d8)
+    .setAccentColor(parseAccentColor(settings.accentColor, 0xd4d4d8))
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         `### ${closeEmoji ? `${closeEmoji} ` : ''}ปิด Ticket แล้ว\n` +
@@ -242,9 +275,10 @@ function buildTicketDmLogPayload({
  * ข้อความเมื่อเปิด Ticket กลับมาใช้งานอีกครั้ง
  */
 function buildTicketReopenedPayload({ reopenedById, ownerId }) {
+  const settings = store.getSettings();
   const reopenEmoji = getEmoji('reopen');
   const container = new ContainerBuilder()
-    .setAccentColor(0xd4d4d8)
+    .setAccentColor(parseAccentColor(settings.accentColor, 0xd4d4d8))
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         `### ${reopenEmoji ? `${reopenEmoji} ` : ''}เปิด Ticket ใหม่แล้ว\nห้อง Ticket ถูกเปิดใช้งานอีกครั้งโดย <@${reopenedById}> (แจ้งเตือน <@${ownerId}>)`

@@ -1,5 +1,5 @@
 const { ChannelType, MessageFlags, PermissionFlagsBits } = require('discord.js');
-const config = require('./config');
+const store = require('./store');
 const {
   buildTicketWelcomePayload,
   buildTicketClosedPayload,
@@ -40,14 +40,136 @@ function isStaffOrAdmin(member) {
   if (!member) return false;
   if (member.permissions?.has(PermissionFlagsBits.Administrator)) return true;
   if (member.permissions?.has(PermissionFlagsBits.ManageChannels)) return true;
-  return config.staffRoleIds.some((roleId) => member.roles?.cache?.has(roleId));
+  const settings = store.getSettings();
+  return settings.staffRoleIds.some((roleId) => member.roles?.cache?.has(roleId));
+}
+
+function listGuildTickets(guild) {
+  if (!guild) return [];
+  const settings = store.getSettings();
+  const tickets = [];
+
+  for (const ch of guild.channels.cache.values()) {
+    if (ch.type !== ChannelType.GuildText) continue;
+    const meta = parseTicketTopic(ch.topic);
+    if (!meta) continue;
+    const typeObj = settings.ticketTypes.find((t) => t.key === meta.typeKey);
+    tickets.push({
+      id: ch.id,
+      name: ch.name,
+      ownerId: meta.ownerId,
+      typeKey: meta.typeKey,
+      typeLabel: typeObj?.label || meta.typeKey,
+      status: meta.status,
+      parentId: ch.parentId || null,
+      parentName: ch.parent?.name || null,
+      createdAt: ch.createdAt?.toISOString() || null,
+    });
+  }
+
+  tickets.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  return tickets;
+}
+
+async function closeTicketChannel({ client, guild, channel, closedByTag, closedByLabel }) {
+  const meta = parseTicketTopic(channel.topic);
+  if (!meta) {
+    throw new Error('ห้องนี้ไม่ใช่ห้อง Ticket');
+  }
+  if (meta.status === 'closed') {
+    return { alreadyClosed: true, meta, dmSent: false };
+  }
+
+  const settings = store.getSettings();
+  const ticketType = store.getTicketType(meta.typeKey);
+  const ticketTypeLabel = ticketType?.label || meta.typeKey;
+  const originalChannelName = channel.name;
+
+  // 1. ดึงข้อความและจัดรูปแบบให้อ่านใน DM ได้ทันที
+  const messages = await fetchTicketMessages(channel, 500);
+  const ownerUser = await client.users.fetch(meta.ownerId).catch(() => null);
+  const transcript = buildReadableTranscript({
+    channel,
+    guild,
+    ownerTag: ownerUser?.tag || ownerUser?.username || meta.ownerId,
+    ownerId: meta.ownerId,
+    closedByTag,
+    ticketTypeLabel,
+    messages,
+    botUserId: client.user.id,
+  });
+
+  const dmPayload = buildTicketDmLogPayload({
+    guildName: guild?.name || 'Discord Server',
+    channelName: originalChannelName,
+    ticketTypeLabel,
+    closedByTag,
+    messageCount: transcript.messageCount,
+    inlineText: transcript.inlineText,
+    truncated: transcript.truncated,
+    txtFilename: transcript.txtFilename,
+    txtBuffer: transcript.txtBuffer,
+  });
+
+  // 2. ส่งประวัติแชทเข้า DM ส่วนตัวของผู้เปิด Ticket (ถ้าเปิดใช้งาน)
+  let dmSent = false;
+  if (settings.sendDmLog && ownerUser) {
+    try {
+      await ownerUser.send(dmPayload);
+      dmSent = true;
+    } catch (dmErr) {
+      console.warn(`[Ticket DM Log] ส่ง DM ให้ ${meta.ownerId} ไม่สำเร็จ:`, dmErr.message || dmErr);
+    }
+  }
+
+  // (เสริม) ส่งสำเนา Log เข้าห้องแอดมินหากตั้งค่าไว้
+  if (settings.logChannelId) {
+    const logChannel = guild?.channels?.cache?.get(settings.logChannelId);
+    if (logChannel?.isTextBased?.()) {
+      await logChannel.send(dmPayload).catch((logErr) => {
+        console.warn('[Ticket Log Channel Error]', logErr.message || logErr);
+      });
+    }
+  }
+
+  // 3. ตัดสิทธิ์การมองเห็นและพิมพ์ของเจ้าของ Ticket
+  await channel.permissionOverwrites.edit(meta.ownerId, {
+    ViewChannel: false,
+    SendMessages: false,
+  });
+
+  const newName = channel.name.startsWith('closed-')
+    ? channel.name
+    : `closed-${channel.name}`.slice(0, 100);
+
+  await channel.edit({
+    name: newName,
+    topic: encodeTicketTopic({
+      ownerId: meta.ownerId,
+      typeKey: meta.typeKey,
+      status: 'closed',
+    }),
+    reason: `Ticket closed by ${closedByTag}`,
+  });
+
+  await channel.send(
+    buildTicketClosedPayload({
+      closedByLabel,
+      ownerId: meta.ownerId,
+      dmSent,
+      dmEnabled: settings.sendDmLog,
+    })
+  );
+
+  return { alreadyClosed: false, meta, dmSent, dmEnabled: settings.sendDmLog };
 }
 
 async function handleOpenTicket(interaction, typeKey) {
-  const ticketType = config.ticketTypes[typeKey];
+  const settings = store.getSettings();
+  const ticketType = store.getTicketType(typeKey);
   if (!ticketType) {
     return interaction.reply({
-      content: '❌ ไม่พบหมวดหมู่ Ticket นี้ในระบบ',
+      content: '❌ ไม่พบหมวดหมู่ Ticket นี้ในระบบ (อาจถูกลบจากหน้า Dashboard แล้ว)',
       flags: MessageFlags.Ephemeral,
     });
   }
@@ -68,7 +190,7 @@ async function handleOpenTicket(interaction, typeKey) {
     );
   });
 
-  if (existingTickets.size >= config.maxTicketsPerType) {
+  if (existingTickets.size >= settings.maxTicketsPerType) {
     const first = existingTickets.first();
     return interaction.editReply({
       content: `⚠️ คุณมีห้อง Ticket หมวด **${ticketType.label}** เปิดอยู่แล้วที่ <#${first.id}>`,
@@ -107,7 +229,7 @@ async function handleOpenTicket(interaction, typeKey) {
 
   // เพิ่มสิทธิ์ให้ Role แอดมิน/ทีมงานที่มีอยู่จริงในเซิร์ฟเวอร์
   const validStaffRoleIds = [];
-  for (const roleId of config.staffRoleIds) {
+  for (const roleId of settings.staffRoleIds) {
     if (guild.roles.cache.has(roleId)) {
       validStaffRoleIds.push(roleId);
       permissionOverwrites.push({
@@ -124,10 +246,11 @@ async function handleOpenTicket(interaction, typeKey) {
     }
   }
 
-  // ตรวจสอบ Category ID (ถ้าไม่มีหรือหาไม่เจอจะสร้างนอก Category เพื่อไม่ให้ error)
+  // ตรวจสอบ Category ID (เฉพาะปุ่ม -> Category เริ่มต้น -> นอกหมวดหมู่)
   let parentId = null;
-  if (ticketType.categoryId) {
-    const category = guild.channels.cache.get(ticketType.categoryId);
+  const targetCategoryId = ticketType.categoryId || settings.defaultCategoryId || null;
+  if (targetCategoryId) {
+    const category = guild.channels.cache.get(targetCategoryId);
     if (category && category.type === ChannelType.GuildCategory) {
       parentId = category.id;
     }
@@ -194,87 +317,22 @@ async function handleCloseTicket(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
-    const ticketType = config.ticketTypes[meta.typeKey];
-    const ticketTypeLabel = ticketType?.label || meta.typeKey;
-    const originalChannelName = channel.name;
-
-    // 1. ดึงข้อความและจัดรูปแบบให้อ่านใน DM ได้ทันที
-    const messages = await fetchTicketMessages(channel, 500);
-    const ownerUser = await interaction.client.users.fetch(meta.ownerId).catch(() => null);
-    const transcript = buildReadableTranscript({
-      channel,
+    const res = await closeTicketChannel({
+      client: interaction.client,
       guild: interaction.guild,
-      ownerTag: ownerUser?.tag || ownerUser?.username || meta.ownerId,
-      ownerId: meta.ownerId,
+      channel,
       closedByTag: user.tag || user.username,
-      ticketTypeLabel,
-      messages,
-      botUserId: interaction.client.user.id,
+      closedByLabel: `<@${user.id}>`,
     });
 
-    const dmPayload = buildTicketDmLogPayload({
-      guildName: interaction.guild?.name || 'Discord Server',
-      channelName: originalChannelName,
-      ticketTypeLabel,
-      closedByTag: user.tag || user.username,
-      messageCount: transcript.messageCount,
-      inlineText: transcript.inlineText,
-      truncated: transcript.truncated,
-      txtFilename: transcript.txtFilename,
-      txtBuffer: transcript.txtBuffer,
-    });
-
-    // 2. ส่งประวัติแชทเข้า DM ส่วนตัวของผู้เปิด Ticket
-    let dmSent = false;
-    if (ownerUser) {
-      try {
-        await ownerUser.send(dmPayload);
-        dmSent = true;
-      } catch (dmErr) {
-        console.warn(`[Ticket DM Log] ส่ง DM ให้ ${meta.ownerId} ไม่สำเร็จ:`, dmErr.message || dmErr);
-      }
+    if (!res.dmEnabled) {
+      return interaction.editReply({
+        content: `${getEmoji('close')} ปิดห้อง Ticket เรียบร้อยแล้ว`,
+      });
     }
-
-    // (เสริม) หากตั้งค่า LOG_CHANNEL_ID ไว้ใน .env จะส่งสำเนาเข้าห้อง Log ของแอดมินด้วย
-    if (config.logChannelId) {
-      const logChannel = interaction.guild?.channels?.cache?.get(config.logChannelId);
-      if (logChannel?.isTextBased?.()) {
-        await logChannel.send(dmPayload).catch((logErr) => {
-          console.warn('[Ticket Log Channel Error]', logErr.message || logErr);
-        });
-      }
-    }
-
-    // 3. ตัดสิทธิ์การมองเห็นและพิมพ์ของเจ้าของ Ticket
-    await channel.permissionOverwrites.edit(meta.ownerId, {
-      ViewChannel: false,
-      SendMessages: false,
-    });
-
-    const newName = channel.name.startsWith('closed-')
-      ? channel.name
-      : `closed-${channel.name}`.slice(0, 100);
-
-    await channel.edit({
-      name: newName,
-      topic: encodeTicketTopic({
-        ownerId: meta.ownerId,
-        typeKey: meta.typeKey,
-        status: 'closed',
-      }),
-      reason: `Ticket closed by ${user.tag}`,
-    });
-
-    await channel.send(
-      buildTicketClosedPayload({
-        closedById: user.id,
-        ownerId: meta.ownerId,
-        dmSent,
-      })
-    );
 
     return interaction.editReply({
-      content: dmSent
+      content: res.dmSent
         ? `${getEmoji('close')} ปิดห้อง Ticket และส่ง Log ประวัติแชทเข้า DM ของ <@${meta.ownerId}> เรียบร้อยแล้ว`
         : `${getEmoji('close')} ปิดห้อง Ticket เรียบร้อยแล้ว (ไม่สามารถส่ง DM ให้ <@${meta.ownerId}> ได้เนื่องจากผู้ใช้ปิดรับข้อความส่วนตัว)`,
     });
@@ -334,7 +392,6 @@ async function handleReopenTicket(interaction) {
       reason: `Ticket reopened by ${user.tag}`,
     });
 
-    // ลบการ์ด Ticket Closed เดิมออกเพื่อไม่ให้กดปุ่มซ้ำและห้องดูสะอาด
     if (interaction.message?.deletable) {
       await interaction.message.delete().catch(() => {});
     }
@@ -370,7 +427,7 @@ async function handleAskDeleteTicket(interaction) {
 
   if (!isStaffOrAdmin(member)) {
     return interaction.reply({
-      content: '❌ เฉพาะแอดมินหรือทีมงานเท่านั้นที่สามารถลบห้อง Ticket ได้ (คุณสามารถกดปุ่ม Close Ticket แทนได้ครับ)',
+      content: '❌ เฉพาะแอดมินหรือทีมงานเท่านั้นที่สามารถลบห้อง Ticket ได้ (คุณสามารถกดปุ่มปิด Ticket แทนได้ครับ)',
       flags: MessageFlags.Ephemeral,
     });
   }
@@ -472,7 +529,7 @@ async function handleRemoveUserFromTicket(interaction) {
 
   if (targetUser.id === meta.ownerId) {
     return interaction.reply({
-      content: '⚠️ ไม่สามารถลบเจ้าของ Ticket ออกจากห้องได้ (ให้ใช้ปุ่ม Close Ticket แทน)',
+      content: '⚠️ ไม่สามารถลบเจ้าของ Ticket ออกจากห้องได้ (ให้ใช้ปุ่มปิด Ticket แทน)',
       flags: MessageFlags.Ephemeral,
     });
   }
@@ -492,6 +549,9 @@ async function handleRemoveUserFromTicket(interaction) {
 }
 
 module.exports = {
+  parseTicketTopic,
+  listGuildTickets,
+  closeTicketChannel,
   handleOpenTicket,
   handleCloseTicket,
   handleReopenTicket,
