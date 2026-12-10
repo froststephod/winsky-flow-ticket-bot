@@ -16,7 +16,10 @@ function buildDefaultSettings() {
     panelTitle: '',
     panelDescription: '',
     panelUseCard: false,
+    panelShowAccent: false,
     panelBannerPosition: 'top',
+    panelInputType: 'buttons',
+    panelSelectPlaceholder: 'เลือกหัวข้อที่ต้องการติดต่อแอดมิน',
     accentColor: '#d4d4d8',
     defaultCategoryId: config.defaultCategoryId || '',
     staffRoleIds: [...config.staffRoleIds],
@@ -75,8 +78,16 @@ function normalizeSettings(input = {}) {
         : base.panelDescription,
     panelUseCard:
       typeof input.panelUseCard === 'boolean' ? input.panelUseCard : base.panelUseCard,
+    panelShowAccent:
+      typeof input.panelShowAccent === 'boolean' ? input.panelShowAccent : base.panelShowAccent,
     panelBannerPosition:
       input.panelBannerPosition === 'bottom' ? 'bottom' : 'top',
+    panelInputType:
+      input.panelInputType === 'select' ? 'select' : 'buttons',
+    panelSelectPlaceholder:
+      typeof input.panelSelectPlaceholder === 'string' && input.panelSelectPlaceholder.trim()
+        ? input.panelSelectPlaceholder.trim().slice(0, 100)
+        : base.panelSelectPlaceholder,
     accentColor: sanitizeHexColor(input.accentColor || base.accentColor),
     defaultCategoryId:
       typeof input.defaultCategoryId === 'string'

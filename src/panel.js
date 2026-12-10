@@ -11,6 +11,8 @@ const {
   MessageFlags,
   SeparatorBuilder,
   SeparatorSpacingSize,
+  StringSelectMenuBuilder,
+  StringSelectMenuOptionBuilder,
   TextDisplayBuilder,
 } = require('discord.js');
 const config = require('./config');
@@ -79,28 +81,55 @@ function buildTicketPanelPayload(settingsOverride = null) {
       ? new TextDisplayBuilder().setContent('## TICKET PANEL\nเลือกหัวข้อด้านล่างเพื่อเปิดห้อง Ticket')
       : null;
 
-  // แบ่งปุ่มเป็นแถวละไม่เกิน 5 ปุ่มตามข้อจำกัดของ Discord
-  const allButtons = settings.ticketTypes.map((type) => {
-    const btn = new ButtonBuilder()
-      .setCustomId(`ticket:open:${type.key}`)
-      .setLabel(type.label)
-      .setStyle(STYLE_MAP[type.style] || ButtonStyle.Secondary);
-
-    const emoji = resolveTypeEmoji(type);
-    if (emoji) {
-      try {
-        btn.setEmoji(emoji);
-      } catch {
-        // ข้ามหากใส่อิโมจิผิดรูปแบบ
-      }
-    }
-
-    return btn;
-  });
-
+  // สร้างตัวเลือกเปิด Ticket (แบบปุ่มกด หรือ แบบเมนู Dropdown)
   const actionRows = [];
-  for (let i = 0; i < allButtons.length; i += 5) {
-    actionRows.push(new ActionRowBuilder().addComponents(allButtons.slice(i, i + 5)));
+  if (settings.panelInputType === 'select') {
+    const select = new StringSelectMenuBuilder()
+      .setCustomId('ticket:select')
+      .setPlaceholder(settings.panelSelectPlaceholder || 'เลือกหัวข้อที่ต้องการติดต่อแอดมิน');
+
+    for (const type of settings.ticketTypes) {
+      const opt = new StringSelectMenuOptionBuilder()
+        .setLabel(type.label)
+        .setValue(type.key);
+
+      if (type.title && type.title !== type.label) {
+        opt.setDescription(type.title.slice(0, 100));
+      }
+
+      const emoji = resolveTypeEmoji(type);
+      if (emoji) {
+        try {
+          opt.setEmoji(emoji);
+        } catch {
+          // ข้ามหากใส่อิโมจิผิดรูปแบบ
+        }
+      }
+      select.addOptions(opt);
+    }
+    actionRows.push(new ActionRowBuilder().addComponents(select));
+  } else {
+    const allButtons = settings.ticketTypes.map((type) => {
+      const btn = new ButtonBuilder()
+        .setCustomId(`ticket:open:${type.key}`)
+        .setLabel(type.label)
+        .setStyle(STYLE_MAP[type.style] || ButtonStyle.Secondary);
+
+      const emoji = resolveTypeEmoji(type);
+      if (emoji) {
+        try {
+          btn.setEmoji(emoji);
+        } catch {
+          // ข้ามหากใส่อิโมจิผิดรูปแบบ
+        }
+      }
+
+      return btn;
+    });
+
+    for (let i = 0; i < allButtons.length; i += 5) {
+      actionRows.push(new ActionRowBuilder().addComponents(allButtons.slice(i, i + 5)));
+    }
   }
 
   const separator = new SeparatorBuilder()
@@ -109,11 +138,12 @@ function buildTicketPanelPayload(settingsOverride = null) {
 
   const bannerAtBottom = settings.panelBannerPosition === 'bottom';
 
-  // โหมดมีกรอบการ์ด (ContainerBuilder)
+  // โหมดเปิดกรอบการ์ด (ContainerBuilder)
   if (settings.panelUseCard) {
-    const container = new ContainerBuilder().setAccentColor(
-      parseAccentColor(settings.accentColor, 0xd4d4d8)
-    );
+    const container = new ContainerBuilder();
+    if (settings.panelShowAccent) {
+      container.setAccentColor(parseAccentColor(settings.accentColor, 0xd4d4d8));
+    }
 
     if (bannerAtBottom) {
       if (textBlock) container.addTextDisplayComponents(textBlock);
@@ -125,19 +155,15 @@ function buildTicketPanelPayload(settingsOverride = null) {
 
     if (fallbackBlock) container.addTextDisplayComponents(fallbackBlock);
 
-    container.addSeparatorComponents(separator);
-    for (const row of actionRows) {
-      container.addActionRowComponents(row);
-    }
-
+    // วางปุ่ม/เมนูไว้นอกกรอบด้านล่างเหมือนรูป Demoshop (สะอาดตา)
     return {
       flags: MessageFlags.IsComponentsV2,
-      components: [container],
+      components: [container, ...actionRows],
       files,
     };
   }
 
-  // โหมดเรียบหรูไม่มีกรอบ (Top-level Components V2)
+  // โหมดปิดกรอบ (เรียบหรูไม่มีกรอบ)
   const components = [];
   if (bannerAtBottom) {
     if (textBlock) components.push(textBlock);

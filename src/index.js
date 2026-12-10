@@ -149,7 +149,17 @@ async function handleInteraction(interaction) {
       }
     }
 
-    // 2. Button Interactions
+    // 2. Select Menu Interactions (Dropdown เปิด Ticket)
+    if (interaction.isStringSelectMenu()) {
+      if (interaction.customId === 'ticket:select') {
+        const typeKey = interaction.values?.[0];
+        if (typeKey) {
+          return handleOpenTicket(interaction, typeKey);
+        }
+      }
+    }
+
+    // 3. Button Interactions
     if (interaction.isButton()) {
       const id = interaction.customId;
 
