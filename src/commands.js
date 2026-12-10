@@ -60,9 +60,16 @@ async function registerSlashCommandsForGuild(clientId, guildId, guildName = '') 
 
 async function registerSlashCommands(clientId, guilds = []) {
   const rest = new REST({ version: '10' }).setToken(config.token);
-  const body = commands.map((cmd) => cmd.toJSON());
 
-  // ลงทะเบียนเข้าทุกเซิร์ฟเวอร์ที่บอทอยู่จริงทันที (ไม่ต้องรอ Global cache)
+  // ล้าง Global Commands ออกเพื่อไม่ให้คำสั่งขึ้นซ้ำ 2 รอบกับ Guild Commands
+  try {
+    await rest.put(Routes.applicationCommands(clientId), { body: [] });
+    console.log('[Commands] ล้าง Global Slash Commands เรียบร้อย (ป้องกันคำสั่งซ้อนกัน)');
+  } catch (err) {
+    console.error('[Commands Clear Global Error]', err.message || err);
+  }
+
+  // ลงทะเบียนเข้าทุกเซิร์ฟเวอร์ที่บอทอยู่จริงทันที
   const targetGuilds = Array.isArray(guilds) ? guilds : [...guilds.values()];
   for (const guild of targetGuilds) {
     try {
@@ -70,14 +77,6 @@ async function registerSlashCommands(clientId, guilds = []) {
     } catch (err) {
       console.error(`[Commands] ลงทะเบียนที่ ${guild.name} (${guild.id}) ไม่สำเร็จ:`, err.message || err);
     }
-  }
-
-  // ลงทะเบียน Global เสริมไว้ด้วย
-  try {
-    await rest.put(Routes.applicationCommands(clientId), { body });
-    console.log(`[Commands] ลงทะเบียน ${body.length} Global Slash Commands เรียบร้อย`);
-  } catch (err) {
-    console.error('[Commands Global Error]', err.message || err);
   }
 }
 
