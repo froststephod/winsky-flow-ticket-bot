@@ -937,13 +937,18 @@
 
             <div class="row-2">
               <div class="field">
-                <label for="defaultCategorySelect">Category เริ่มต้นสำหรับห้อง Ticket</label>
+                <label for="defaultCategorySelect">Category เริ่มต้นสำหรับห้อง Ticket ที่เปิด</label>
                 <select id="defaultCategorySelect"></select>
               </div>
               <div class="field">
-                <label for="maxTicketsInput">จำนวนห้องสูงสุดต่อคน / หมวดหมู่</label>
-                <input id="maxTicketsInput" type="number" min="1" max="10" value="1" />
+                <label for="closedCategorySelect">Category สำหรับย้ายห้องที่ปิดแล้ว (Closed)</label>
+                <select id="closedCategorySelect"></select>
               </div>
+            </div>
+
+            <div class="field" style="max-width:280px;">
+              <label for="maxTicketsInput">จำนวนห้องสูงสุดต่อคน / หมวดหมู่</label>
+              <input id="maxTicketsInput" type="number" min="1" max="10" value="1" />
             </div>
 
             <div class="field">
@@ -1352,6 +1357,7 @@
       $('accentColorPicker').value = /^#[0-9a-fA-F]{6}$/.test(s.accentColor || '') ? s.accentColor : '#d4d4d8';
 
       buildSelectOptions($('defaultCategorySelect'), state.resources.categories, s.defaultCategoryId, '— ไม่กำหนด (สร้างนอกหมวดหมู่) —');
+      buildSelectOptions($('closedCategorySelect'), state.resources.categories, s.closedCategoryId, '— ไม่ย้าย (อยู่ในหมวดหมู่เดิม) —');
       buildSelectOptions($('logChannelSelect'), state.resources.textChannels, s.logChannelId, '— ไม่ส่งเข้าห้องแอดมิน (ส่งแค่ DM) —');
       buildSelectOptions($('backupChannelSelect'), state.resources.textChannels, s.backupChannelId, '— ยังไม่ได้เลือกห้องสำรองข้อมูล —');
       buildSelectOptions($('sendPanelChannel'), state.resources.textChannels, $('sendPanelChannel').value, '— เลือกห้องที่ต้องการส่ง Panel —');
@@ -1644,6 +1650,11 @@
 
     $('defaultCategorySelect').addEventListener('change', (e) => {
       state.draft.defaultCategoryId = e.target.value;
+      markDirty(true);
+    });
+
+    $('closedCategorySelect').addEventListener('change', (e) => {
+      state.draft.closedCategoryId = e.target.value;
       markDirty(true);
     });
 
